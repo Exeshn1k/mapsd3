@@ -45,7 +45,7 @@
 
 ## Скриншоты
 
-Файлы скриншотов лежат в `docs/screenshots/` (добавляются отдельно от кода).
+Файлы скриншотов лежат в `docs/screenshots/` (сгенерированы через `android preview render`).
 
 | Карта | Маршрут | Транспорт |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ md3_maps/
 
 ### Требования
 
-- **JDK 17 или новее** (проект компилируется под Java 17; проверено на JDK 22). Удобно взять JBR из Android Studio: `C:\Program Files\Android\Android Studio\jbr`.
+- **JDK 17 или новее** (проект компилируется под Java 17; сборка и тесты проверены на JDK 17.0.1). Удобно взять JBR из Android Studio: `C:\Program Files\Android\Android Studio\jbr`.
 - **Android SDK**:
   - Platform **Android 37.2** (`platforms;android-37.2`) — именно она указана в `compileSdk { version = release(37) { minorApiLevel = 2 } }`;
   - Build-Tools **37.0.0** (подойдёт и более новая версия);
@@ -190,6 +190,8 @@ adb shell am start -n com.sputnik.maps/.MainActivity
 
 Отчёты: `core\build\reports\tests\test\index.html` и `app\build\reports\tests\testDebugUnitTest\index.html`. Подробная таблица покрытия, ограничения и чек-лист ручной проверки — в [`docs/TESTING.md`](docs/TESTING.md).
 
+**CI:** workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) (GitHub Actions, `ubuntu-latest`, JDK 17) устанавливает Android SDK 37.2 и build-tools 37.0.0, проверяет iOS-ресурсы (`node ios/scripts/check-ios.mjs`), запускает `:core:test :app:testDebugUnitTest :app:assembleDebug` и загружает `app-debug.apk` артефактом `sputnik-maps-debug`.
+
 ---
 
 ## Генерация тем
@@ -238,14 +240,18 @@ node ios\scripts\check-ios.mjs
 В `app\src\main\java\com\sputnik\maps\ui\preview\PreviewGallery.kt` — **12 `@Preview`** (412 × 915 dp): карта в светлой и ночной теме, маршрут, транспорт, онлайн-карта в двух темах, метро и выбранная линия, настройки, табло остановки, карточка маршрута, активная навигация. Превью используют `InMemoryPreferencesStore`, а `LocalInspectionMode` отключает искусственную задержку поиска маршрутов и рассчитывает маршрут сразу.
 
 - В Android Studio: откройте `PreviewGallery.kt` и нажмите **Split / Design** у gutter-иконок `@Preview`.
-- Через CLI (если в вашей установке Android Studio доступна команда `android` с поддержкой Compose Preview):
+- Через CLI `android` из Android SDK Command-line Tools 24.0 (проверено; рендер не требует эмулятора или устройства). Ссылка на модуль `:app` обязательна:
 
 ```powershell
-android preview list :app
-android preview render :app
+# список всех @Preview в модуле
+android preview list --build-working-dir . :app
+
+# рендер одного или нескольких превью в PNG (+ JSON-дерево компонентов)
+android preview render --build-working-dir . -o out\previews :app `
+  --fqn com.sputnik.maps.ui.preview.PreviewGalleryKt.PreviewMapEmerald
 ```
 
-Задачи `:app:generateDebugComposePreviewRunfiles` в проекте регистрируются (AGP 9.5.3), но сам CLI `android preview` в окружении сборки не проверялся — подробнее в [`docs/TESTING.md`](docs/TESTING.md).
+Именно так сгенерированы все 12 изображений в `docs/screenshots/` (PNG 1080 × 2400). Подробнее — в [`docs/TESTING.md`](docs/TESTING.md).
 
 ---
 

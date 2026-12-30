@@ -7,6 +7,8 @@ import com.mapsd3.ui.theme.ContrastLevel
 import com.mapsd3.ui.theme.ThemeMode
 import com.mapsd3.ui.theme.ThemePalettes
 import com.mapsd3.ui.theme.themePresets
+import com.mapsd3.ui.yandex.GeoPoint
+import com.mapsd3.ui.yandex.OnlineEndpoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -99,6 +101,34 @@ class AppStateTest {
         restored.toggleFavoritePlace("red-square")
         assertFalse("red-square" in restored.favoritePlaces)
         assertFalse("red-square" in AppViewModel(store).favoritePlaces)
+    }
+
+    @Test
+    fun onlineMapsTogglePersistsAndCanBeDisabled() {
+        val store = InMemoryPreferencesStore()
+        val vm = AppViewModel(store)
+        assertTrue("Online mode should default to enabled when a key exists", vm.onlineMapsEnabled)
+        vm.updateOnlineMaps(false)
+        assertFalse(vm.onlineMapsEnabled)
+        assertFalse(AppViewModel(store).onlineMapsEnabled)
+        AppViewModel(store).updateOnlineMaps(true)
+        assertTrue(AppViewModel(store).onlineMapsEnabled)
+    }
+
+    @Test
+    fun onlineDestinationIsQueuedForNavigatorAndConsumed() {
+        val vm = AppViewModel(InMemoryPreferencesStore())
+        val endpoint = OnlineEndpoint(
+            id = "kazan-kremlin",
+            name = "Казанский кремль",
+            address = "Казань, Кремлёвская ул., 2",
+            point = GeoPoint(55.7986, 49.1056),
+        )
+        vm.openOnlineRoute(endpoint)
+        assertEquals(AppTab.ROUTE, vm.selectedTab)
+        assertEquals(endpoint, vm.pendingOnlineDestination)
+        vm.consumeOnlineDestination()
+        assertNull(vm.pendingOnlineDestination)
     }
 
     @Test

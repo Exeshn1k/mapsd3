@@ -15,6 +15,18 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// Yandex MapKit API key: MAPKIT_API_KEY in local.properties (preferred) or the environment.
+// When empty, the app builds and runs in offline Canvas-map mode.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+val mapkitApiKey: String = (
+    localProperties.getProperty("MAPKIT_API_KEY")
+        ?: System.getenv("MAPKIT_API_KEY")
+        ?: ""
+    ).trim().replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "com.mapsd3"
     compileSdk {
@@ -28,8 +40,10 @@ android {
         applicationId = "com.mapsd3"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+
+        buildConfigField("String", "MAPKIT_API_KEY", "\"$mapkitApiKey\"")
     }
 
     signingConfigs {
@@ -93,6 +107,7 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.yandex.maps)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

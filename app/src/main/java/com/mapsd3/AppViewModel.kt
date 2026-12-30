@@ -17,6 +17,7 @@ import androidx.lifecycle.ViewModel
 import com.mapsd3.ui.map.MapStyleMode
 import com.mapsd3.ui.theme.ContrastLevel
 import com.mapsd3.ui.theme.ThemeMode
+import com.mapsd3.ui.yandex.OnlineEndpoint
 
 enum class AppTab(
     val label: String,
@@ -69,6 +70,9 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
         private set
     var stopsOnMap by mutableStateOf(store.getBoolean(KEY_STOPS, true))
         private set
+    /** Online Yandex maps are used when an API key is configured and this switch is on. */
+    var onlineMapsEnabled by mutableStateOf(store.getBoolean(KEY_ONLINE_MAPS, true))
+        private set
 
     var favoritePlaces by mutableStateOf(store.getStringSet(KEY_FAV_PLACES, emptySet()))
         private set
@@ -79,6 +83,8 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
 
     /** Set by the map when the user asks to build a route; consumed by the navigator. */
     var pendingDestinationId by mutableStateOf<String?>(null)
+    /** Destination picked on the online Yandex map; consumed by the online navigator. */
+    var pendingOnlineDestination by mutableStateOf<OnlineEndpoint?>(null)
     /** Set by the metro screen to jump to a station on the main city map. */
     var pendingMapFocus by mutableStateOf<MapFocusRequest?>(null)
     /** Set by the map or metro screen to open a transit stop's live board. */
@@ -123,6 +129,11 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
         store.putBoolean(KEY_STOPS, enabled)
     }
 
+    fun updateOnlineMaps(enabled: Boolean) {
+        onlineMapsEnabled = enabled
+        store.putBoolean(KEY_ONLINE_MAPS, enabled)
+    }
+
     fun resetAppearance() {
         themeId = "emerald"
         themeMode = ThemeMode.SYSTEM
@@ -157,6 +168,15 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
     fun openRouteTo(placeId: String) {
         pendingDestinationId = placeId
         selectedTab = AppTab.ROUTE
+    }
+
+    fun openOnlineRoute(destination: OnlineEndpoint) {
+        pendingOnlineDestination = destination
+        selectedTab = AppTab.ROUTE
+    }
+
+    fun consumeOnlineDestination() {
+        pendingOnlineDestination = null
     }
 
     fun requestMapFocus(x: Float, y: Float, title: String, subtitle: String) {
@@ -209,6 +229,7 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
         private const val KEY_MAP_STYLE = "map_style"
         private const val KEY_TRAFFIC = "traffic_on_map"
         private const val KEY_STOPS = "stops_on_map"
+        private const val KEY_ONLINE_MAPS = "online_maps_enabled"
         private const val KEY_FAV_PLACES = "favorite_places"
         private const val KEY_FAV_STOPS = "favorite_stops"
         private const val KEY_FAV_ROUTES = "favorite_routes"

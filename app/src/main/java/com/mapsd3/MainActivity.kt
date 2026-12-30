@@ -8,11 +8,17 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mapsd3.ui.MapsD3App
+import com.mapsd3.ui.yandex.YandexConfig
+import com.yandex.mapkit.MapKitFactory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (YandexConfig.hasApiKey) {
+            // Loads native MapKit libraries before the first MapView is composed.
+            MapKitFactory.initialize(this)
+        }
         val factory = viewModelFactory {
             initializer { AppViewModel(SharedPreferencesStore(applicationContext)) }
         }

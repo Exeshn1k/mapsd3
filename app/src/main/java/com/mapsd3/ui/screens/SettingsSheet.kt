@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +61,7 @@ import com.mapsd3.ui.theme.ThemeMode
 import com.mapsd3.ui.theme.ThemePreset
 import com.mapsd3.ui.theme.themePresetById
 import com.mapsd3.ui.theme.themePresets
+import com.mapsd3.ui.yandex.YandexConfig
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +73,7 @@ fun SettingsSheet(
     val scheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val preset = themePresetById(vm.themeId)
+    val uriHandler = LocalUriHandler.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -181,6 +185,33 @@ fun SettingsSheet(
             )
 
             Spacer(Modifier.height(24.dp))
+            SectionLabel("Онлайн-карты", trailing = if (YandexConfig.hasApiKey) "Yandex MapKit" else "ключ не задан")
+            Spacer(Modifier.height(8.dp))
+            SettingsSwitchRow(
+                icon = Icons.Rounded.Public,
+                title = "Яндекс Карты (онлайн)",
+                subtitle = if (YandexConfig.hasApiKey) {
+                    "Карта России, поиск мест и маршруты через Yandex MapKit. Выключите, чтобы вернуться к офлайн-демо."
+                } else {
+                    "Добавьте MAPKIT_API_KEY в local.properties и пересоберите приложение — сейчас работает офлайн-карта."
+                },
+                checked = YandexConfig.hasApiKey && vm.onlineMapsEnabled,
+                enabled = YandexConfig.hasApiKey,
+                onCheckedChange = { vm.updateOnlineMaps(it) },
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (YandexConfig.hasApiKey) {
+                    "Онлайн-режим: карта, поиск и маршруты загружаются с серверов Яндекса. Офлайн-схема, метро и демо-табло остаются доступны при выключенном переключателе."
+                } else {
+                    "Онлайн-карты Яндекса выключены: ключ MapKit не найден. Офлайн-карта, метро и расписания работают без интернета."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+
+            Spacer(Modifier.height(24.dp))
             SectionLabel("Карта")
             Spacer(Modifier.height(8.dp))
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -248,6 +279,19 @@ fun SettingsSheet(
                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Сбросить оформление", style = MaterialTheme.typography.labelLargeEmphasized)
+                    }
+                    if (YandexConfig.hasApiKey) {
+                        TextButton(
+                            onClick = { uriHandler.openUri("https://yandex.ru/legal/maps_termsofuse") },
+                        ) {
+                            Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Условия использования сервиса Яндекс.Карты",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = scheme.primary,
+                            )
+                        }
                     }
                 }
             }

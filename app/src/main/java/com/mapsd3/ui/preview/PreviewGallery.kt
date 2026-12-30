@@ -21,6 +21,9 @@ import com.mapsd3.ui.screens.StopBoardSheet
 import com.mapsd3.ui.theme.ContrastLevel
 import com.mapsd3.ui.theme.MapsD3Theme
 import com.mapsd3.ui.theme.ThemeMode
+import com.mapsd3.ui.yandex.OnlineMapScreen
+import com.mapsd3.ui.yandex.OnlineNavigatorScreen
+import com.mapsd3.ui.yandex.OnlineSearchSheet
 
 @Composable
 private fun previewViewModel(
@@ -169,5 +172,46 @@ fun PreviewNavigationActive() {
             modifier = Modifier.fillMaxSize(),
             onFinish = {},
         )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Online Yandex screens. MapKit's native renderer is replaced by a placeholder
+// inside layoutlib previews, while all Compose overlays remain real.
+// ---------------------------------------------------------------------------
+
+@Preview(name = "mapsd3 · Онлайн-карта · Яндекс", widthDp = 412, heightDp = 915, showBackground = true)
+@Composable
+fun PreviewOnlineMap() {
+    val vm = previewViewModel("emerald")
+    MapsD3Theme(themeId = "emerald", darkTheme = false, contrast = ContrastLevel.STANDARD, dynamicColor = false) {
+        OnlineMapScreen(vm = vm, darkTheme = false, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Preview(name = "mapsd3 · Онлайн-маршрут · Яндекс", widthDp = 412, heightDp = 915, showBackground = true)
+@Composable
+fun PreviewOnlineNavigator() {
+    val vm = previewViewModel("ocean")
+    MapsD3Theme(themeId = "ocean", darkTheme = false, contrast = ContrastLevel.STANDARD, dynamicColor = false) {
+        OnlineNavigatorScreen(vm = vm, darkTheme = false, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Preview(name = "mapsd3 · Поиск по России · Яндекс", widthDp = 412, heightDp = 915, showBackground = true)
+@Composable
+fun PreviewOnlineSearch() {
+    MapsD3Theme(themeId = "lavender", darkTheme = false, contrast = ContrastLevel.STANDARD, dynamicColor = false) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            OnlineSearchSheet(
+                title = "Поиск по России",
+                subtitle = "Города, адреса и организации · Яндекс Карты",
+                onSelect = {},
+                onDismiss = {},
+                onSelectCity = {},
+                onUseMyLocation = {},
+                myLocationAvailable = false,
+            )
+        }
     }
 }

@@ -85,9 +85,28 @@ import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Entry point of the Route tab. Uses Yandex Marshruty (online) when MapKit is configured,
+ * and keeps the offline demo planner for previews and offline mode.
+ */
 @Composable
 fun NavigatorScreen(
+    vm: AppViewModel,
+    darkTheme: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val inspection = LocalInspectionMode.current
+    val useOnline = !inspection && com.mapsd3.ui.yandex.YandexConfig.hasApiKey && vm.onlineMapsEnabled
+    if (useOnline) {
+        com.mapsd3.ui.yandex.OnlineNavigatorScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+    } else {
+        OfflineNavigatorScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OfflineNavigatorScreen(
     vm: AppViewModel,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,

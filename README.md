@@ -1,72 +1,105 @@
-# mapsd3 — карты, навигатор и транспорт Москвы
+# mapsd3 — карты и навигатор России: онлайн на Yandex MapKit + офлайн-режим
 
-**«mapsd3»** — офлайн-приложение для Android о Москве: стилизованная карта города, планировщик маршрутов, расписания и «живое» табло наземного транспорта, интерактивная схема метро и оформление на **Material 3 Expressive**. Всё написано на Kotlin и Jetpack Compose; данные и доменная логика вынесены в чистый Kotlin-модуль `:core`, поэтому тот же набор данных и алгоритмов используется в тестах, генераторе тем и iOS-заготовке.
+**«mapsd3»** — Android-приложение с картами и навигатором: **онлайн-карты всей России на Yandex MapKit** (поиск по городам, адресам и организациям, автомобильные, общественные и пешеходные маршруты, пробки, геолокация) и **офлайн-режим** со стилизованной картой Москвы, демо-навигатором, демо-транспортом и схемой метро. Интерфейс — на **Material 3 Expressive**, всё написано на Kotlin и Jetpack Compose; офлайн-данные и доменная логика вынесены в чистый Kotlin-модуль `:core`.
 
-> **Статус:** первый публичный релиз **`1.0.0`**. Данные (места, дороги, маршруты, метро, транспорт) — условные и хранятся в коде; live-фид рассчитывается локально по часам, без сети и GPS. Подробности — в разделах [«Как это работает»](#как-это-работает) и [«Ограничения»](#ограничения).
+> **Статус:** релиз **`1.1.0`** (`versionCode 2`) — добавлены онлайн-карты Яндекса. Ключ MapKit в репозиторий не входит: без него (и в CI) приложение собирается и работает как офлайн-карта. Онлайн-режим проверен сборкой, тестами и артефактами, но **не запускался на устройстве/эмуляторе** — см. [«Ограничения»](#ограничения).
 
-## Релиз 1.0.0
+## Релиз 1.1.0
 
-- **GitHub Releases:** [mapsd3 v1.0.0](https://github.com/Exeshn1k/mapsd3/releases/tag/v1.0.0)
+- **GitHub Releases:** [mapsd3 v1.1.0](https://github.com/Exeshn1k/mapsd3/releases/tag/v1.1.0) · release notes: [`docs/releases/v1.1.0.md`](docs/releases/v1.1.0.md)
 - **CI:** [![Android CI](https://github.com/Exeshn1k/mapsd3/actions/workflows/android.yml/badge.svg)](https://github.com/Exeshn1k/mapsd3/actions/workflows/android.yml)
-- **`mapsd3-1.0.0.apk`** — подписанный release-APK для Android 8.0+ (R8/Resource Shrinker, подпись APK Signature Scheme v2 + v3, `applicationId com.mapsd3`, `versionCode 1`).
-- **`mapsd3-1.0.0.aab`** — подписанный Android App Bundle для публикации в Google Play.
-- **`SHA256SUMS.txt`** — контрольные суммы ассетов.
-- Инструкция по воспроизведению релиза и настройке подписи — [`docs/RELEASE.md`](docs/RELEASE.md).
+- **Подпись:** APK Signature Scheme v2 + v3, `applicationId com.mapsd3`, `versionCode 2`, `versionName 1.1.0`, R8 + Resource Shrinker; release собран с ключом MapKit.
+
+| Ассет | Размер | SHA-256 |
+| --- | --- | --- |
+| `mapsd3-1.1.0.apk` (universal, 4 ABI) | 143 399 314 Б | `1d3e44af1355449f0d13b11cb424d06a2fddc21c1bc898120024e8ecc4075cf8` |
+| `mapsd3-1.1.0.aab` | 65 807 742 Б | `87b32fee4c1fb4c341b1acd7f758d2680b17096f38476aa3de0895484899c2b4` |
+| `mapping-1.1.0.zip` (R8 mapping) | 3 348 638 Б | `d118314f23e449a55846fae20c45c1d7e70ba1cf687d5a7c175957d0f5d47ef9` |
+| `SHA256SUMS.txt` | — | суммы трёх файлов выше |
+
+APK большой (≈ 143 МБ, 136,8 МиБ), потому что universal-сборка содержит нативные библиотеки MapKit для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`; AAB меньше за счёт split по ABI.
 
 ```powershell
-# установить подписанный релиз на подключённое устройство
-adb install -r mapsd3-1.0.0.apk
+adb install -r mapsd3-1.1.0.apk
 adb shell am start -n com.mapsd3/.MainActivity
 ```
+
+История релизов: [`v1.0.0`](https://github.com/Exeshn1k/mapsd3/releases/tag/v1.0.0) ([release notes](docs/releases/v1.0.0.md)) — офлайн-карта Москвы, 15 тестов, APK 1,66 МБ. Инструкция по воспроизведению релиза и настройке подписи — [`docs/RELEASE.md`](docs/RELEASE.md).
+
+---
+
+## Онлайн-карты Яндекс
+
+- **Зависимость:** `com.yandex.android:maps.mobile:4.45.0-full` (Maven Central), версия задана в `gradle/libs.versions.toml` (`yandexMaps`).
+- **Ключ:** `MAPKIT_API_KEY` в `local.properties` в корне проекта (или переменная окружения с тем же именем); при сборке он попадает в `BuildConfig.MAPKIT_API_KEY`. `local.properties` в `.gitignore` — ключ не коммитится.
+- **Ключ в кабинете Яндекса:** продукт MapKit SDK (Mobile SDK), статус Active; активация занимает ~15 минут (иногда дольше). Обязательной привязки к SHA-1 документация MapKit не требует (в 4.45 целостность проверяется через Google Play Integrity); если включаете опциональное ограничение по приложению — package `com.mapsd3` (один для debug и release, без suffix). Справочно, если форма потребует подпись: SHA-1 debug `89:79:0C:CC:9A:4B:7B:40:88:A0:27:FB:93:41:DB:19:A3:5E:21:5D`, SHA-1 release `2D:49:ED:E2:87:F4:03:E1:B0:E7:20:BF:12:C1:80:60:E4:4B:EA:CF` (SHA-256 сертификата `5597bd7e…bddb39`).
+- **Проверка ключа:** публичного HTTP-способа нет (`setApiKey` ключ не валидирует) — только запуск на устройстве/эмуляторе и `adb logcat` (`Forbidden` / `Invalid client information`).
+- **Без ключа** приложение работает в офлайн-режиме (Canvas-карта); в настройках есть раздел «Онлайн-карты» с переключателем «Яндекс Карты (онлайн)» — выключение возвращает офлайн-демо.
+- **В CI ключа нет**, поэтому CI собирает и проверяет офлайн-вариант.
+- **Условия и атрибуция:** в настройках («О программе») при наличии ключа есть ссылка «Условия использования сервиса Яндекс.Карты» (`yandex.ru/legal/maps_termsofuse`); логотип и копирайт на карте — нативные, от MapKit.
+
+```properties
+# local.properties
+sdk.dir=D\:\\Android\\Sdk
+MAPKIT_API_KEY=ваш_ключ_MapKit
+```
+
+Подробно — ключ, ограничения, архитектура, лимиты, troubleshooting и приватность: [`docs/YANDEX_MAPS.md`](docs/YANDEX_MAPS.md). Официальные материалы: [getting started](https://yandex.ru/dev/mapkit/doc/ru/android/generated/getting_started), [yandex/mapkit-android-demo](https://github.com/yandex/mapkit-android-demo).
 
 ---
 
 ## Возможности
 
-### Карта города
-- Отрисованная на `Canvas` стилизованная карта Москвы в мировых координатах **1000 × 760** (1 условная единица ≈ 14 м): парки, водоёмы, кварталы, дороги с пробками, подписи с избеганием пересечений.
-- **38 мест** в 8 категориях (достопримечательности, метро, кафе, парки, ТЦ, музеи, вокзалы, аптеки), **25 дорог**, **8 парков**, **97 кварталов**, **5 водоёмов**.
-- Поиск по местам (`PlaceSearchSheet`), фильтр по категориям, избранное, карточка места с рейтингом и кнопкой «Маршрут», подборка «Рядом с вами».
-- На обзорной карте — **5 живых машин** (каждая вторая из десяти машин `#0`), метка «Вы здесь» и метка станции метро, выбранной на схеме.
-- Жесты: перетаскивание, pinch-zoom (0.9×–6×), двойное нажатие, плавный spring-полёт камеры к точке или по границам маршрута.
-- **4 стиля карты**: «Авто» (подстраивается под тему), «Город», «Ночь», «Схема»; пробки и транспорт на карте включаются в настройках.
+### Онлайн-карты и навигатор (Yandex MapKit)
+- **Карта России:** реальная карта Яндекса, ночной режим следует теме/стилю, слой пробок, синяя точка пользователя, кнопки «+ / −», «Где я», «Показать Россию». Встроенные логотип и копирайт Яндекса рисует сам MapKit (не скрываются и не перекрываются карточками — экраны сдвигают их в свободную зону через `MapLogoPosition`); своего дубликата «© Яндекс» нет.
+- **14 городов** для быстрого перехода (на карте — чипсы первых 8, в поиске — все 14): Москва, Санкт-Петербург, Казань, Екатеринбург, Новосибирск, Нижний Новгород, Сочи, Владивосток, Калининград, Краснодар, Крым/Симферополь, Мурманск, Якутск, Владикавказ.
+- **Поиск по России:** лист с полем ввода, debounce 600 мс, поиском по IME, состояниями загрузки/ошибки/пусто, быстрыми городами и «Моё местоположение»; топонимы и организации (адрес, категория, часы работы, расстояние), до 20 результатов в границах 41…82 с.ш., 19…180 в.д.
+- **Карточка места:** категория, часы, координаты, «Открыть в Яндекс Картах» (ссылка `yandex.ru/maps` на точку), «Маршрут» → вкладка «Маршрут» с выбранным пунктом назначения; **карточка города:** «Маршрут сюда», «Искать».
+- **Планировщик:** «Откуда / Куда» с поиском и обменом точек, режимы **Авто / Транспорт / Пешком**, автопостроение через Яндекс (`DrivingRouter` — до 3 вариантов, `MasstransitRouter`, `PedestrianRouter`), карта маршрута с полилиниями и маркерами А/Б, карточки вариантов, шаги.
+- **Активная навигация:** полноэкранная симуляция движения по реальной геометрии маршрута — маркер «Я», прогресс, текущий и следующий шаг, оставшееся время/расстояние, камера следует за маркером, «Завершить». По умолчанию: «Моё местоположение» (или Москва) → Санкт-Петербург, Дворцовая площадь.
+- **Геолокация:** runtime-разрешение по действию пользователя, «Где я» на карте, «Моё местоположение» для пункта «Откуда».
 
-### Навигатор
-- Планировщик: точки А и Б (выбор из списка мест или свайп-обмен), режимы **Авто / Транспорт / Пешком**, 2–3 варианта маршрута с временем, расстоянием, загрузкой и числом шагов.
-- Детерминированный генератор маршрутов: быстрый автомобильный, альтернативный автомобильный (или пеший для коротких поездок 2,0–3,2 км по прямой) и маршрут на общественном транспорте с пересадкой между линиями метро.
-- Карта маршрута с камерой по границам, пошаговая инструкция с иконками манёвров (повороты, разворот, метро, пересадка, прибытие).
-- Полноэкранный режим **«Начать маршрут»** (`NavigationActiveView`): симуляция движения по полилинии, верхняя карточка текущего шага, прогресс-бар, оставшееся время и расстояние, следующая подсказка, затемнение пройденной части маршрута.
+### Офлайн-карта Москвы (резерв и демо)
+- Стилизованная карта на `Canvas` в мировых координатах **1000 × 760**: **38 мест** в 8 категориях, **25 дорог**, **8 парков**, **97 кварталов**, **5 водоёмов**.
+- Поиск по местам, фильтр категорий, избранное, карточка места, подборка «Рядом с вами», **5 живых машин** на обзоре, метка «Вы здесь».
+- Жесты: перетаскивание, pinch-zoom (0.9×–6×), двойное нажатие, spring-полёт камеры; **4 стиля карты**: «Авто», «Город», «Ночь», «Схема».
 
-### Транспорт и live-трекинг
-- **28 остановок** и **10 маршрутов** (автобус, трамвай, троллейбус, электробус, включая ночной `н1`), поиск, фильтр по виду транспорта, избранные остановки и маршруты.
-- Вкладки **«Остановки» / «Маршруты» / «Онлайн»**.
-- **Табло остановки** (`StopBoardSheet`): прибытия в реальном времени по каждому маршруту (ближайшая машина, ETA, время прибытия `ЧЧ:ММ`, два следующих рейса по интервалу), часы с секундами, обновление раз в секунду.
-- **Карточка маршрута** (`RouteDetailSheet`): схема остановок, статистика, расписание на будни/субботу/воскресенье, машины на линии прямо сейчас с кнопками слежения.
-- **Онлайн-карта** (`LiveTransitTab`): **20 машин** (по 2 на каждый из 10 маршрутов), точки остановок, полилиния выбранного маршрута, LIVE-часы, фильтр по виду транспорта, авто-следование камеры за выбранной машиной, карточка слежения с ETA до следующей остановки и конечной, скоростью, загрузкой, кнопками «Маршрут», «Расписание», «В избранное» и «Следить».
+### Навигатор (офлайн-демо)
+- Планировщик А/Б по демо-местам, режимы **Авто / Транспорт / Пешком**, 2–3 детерминированных варианта маршрута (быстрый автомобильный, альтернативный автомобильный или пеший для коротких поездок, общественный транспорт с пересадкой), карта маршрута, шаги и полноэкранная симуляция `NavigationActiveView`.
 
-### Метро
-- Интерактивная офлайн-схема: **14 линий**, **156 записей станций** (122 уникальных названия; 93 записи с `isInterchange = true`), 14 сводок по линиям и 14 ключевых пересадочных узлов.
-- Фильтр по линии с плавным приближением камеры, масштаб и панорамирование, пульсация выбранной станции.
-- Подписи станций с приоритетом активной линии и выбранной станции, 4 позиции подписи и проверка пересечений в экранных пикселях; точечный hit-testing с допуском 26 dp.
-- Карточка станции (линии, округ, «На карте» — переход к точке на городской карте, «О линии»), карточка линии, лист станций линии, поиск по названию, округу или линии.
+### Транспорт и live-трекинг (демо)
+- **28 остановок**, **10 маршрутов** (автобус, трамвай, троллейбус, электробус, ночной `н1`), вкладки «Остановки» / «Маршруты» / «Онлайн», избранное, фильтр по виду транспорта.
+- **Табло остановки** (`StopBoardSheet`) и **карточка маршрута** (`RouteDetailSheet`) с расписанием на будни/субботу/воскресенье; **«Онлайн»** (`LiveTransitTab`) — 20 машин, авто-следование камеры, карточка слежения (ETA до следующей остановки и конечной, скорость, загрузка).
+- Это **демонстрационные** данные: live-фид и ETA считаются локально по часам, а не по данным Яндекс.Расписаний.
+
+### Метро (демо)
+- Интерактивная офлайн-схема: **14 линий**, **156 записей станций** (122 уникальных названия), 14 сводок, 14 пересадочных узлов; фильтр по линии, zoom/pan, подписи без наложений, карточка станции/линии, поиск, переход «На карте».
 
 ### Оформление и Material 3 Expressive
-- **6 тем** — Изумруд, Лаванда, Закат, Океан, Мята, Ягода; **3 уровня контраста** (стандартный, средний, высокий) × светлая/тёмная тема = **36 готовых `ColorScheme`** по 48 ролям Material 3.
-- Режим: светлая / тёмная / системная; **Material You** («Цвета обоев») на Android 12+.
-- `MaterialExpressiveTheme` с `MotionScheme.expressive()`, кастомная шкала форм **8 / 12 / 20 / 28 / 36 dp**, emphasized-стили типографики, `ShortNavigationBar` на телефонах и `NavigationRail` при ширине **≥ 720 dp**.
-- Настройки оформления хранятся в `SharedPreferences` (тема, режим, контраст, Material You, стиль карты, пробки, транспорт, избранное).
+- **6 тем** — Изумруд, Лаванда, Закат, Океан, Мята, Ягода; **3 уровня контраста** × светлая/тёмная тема = **36 `ColorScheme`**; режим светлая/тёмная/системная; **Material You** на Android 12+.
+- `MaterialExpressiveTheme` + `MotionScheme.expressive()`, шкала форм **8 / 12 / 20 / 28 / 36 dp**, `ShortNavigationBar` на телефонах и `NavigationRail` при ширине **≥ 720 dp**.
+- Настройки в `SharedPreferences`: тема, режим, контраст, Material You, стиль карты, пробки, транспорт, онлайн-карты, избранное.
 
 ---
 
 ## Скриншоты
 
-Файлы скриншотов лежат в `docs/screenshots/` (сгенерированы через `android preview render`).
+Файлы лежат в `docs/screenshots/` (PNG 1080 × 2400, сгенерированы через `android preview render`).
 
-| Карта | Маршрут | Транспорт |
+**Важно:** все скриншоты — это `@Preview`-рендеры, а не снимки с устройства.
+
+- `map.png`, `map-dark.png`, `route.png`, `transport.png`, `live.png`, `live-dark.png`, `metro.png`, `metro-line.png`, `settings.png`, `stop-board.png`, `route-sheet.png`, `navigation.png` показывают **офлайн-демо-режим**: обёртки `MapScreen`/`NavigatorScreen` в `LocalInspectionMode` принудительно выбирают офлайн-экраны, потому что нативный рендерер MapKit в `@Preview` не работает.
+- `online-map.png`, `online-route.png`, `online-search.png` — превью онлайн-экранов (`PreviewOnlineMap`, `PreviewOnlineNavigator`, `PreviewOnlineSearch`): Compose-оверлеи настоящие, а сам `YandexMap` в layoutlib заменён заглушкой «Yandex MapKit · онлайн-карта». **Это не реальные тайлы и не скриншоты работающей карты Яндекса.**
+
+| Карта (офлайн-демо) | Маршрут (офлайн-демо) | Транспорт (демо) |
 | --- | --- | --- |
 | ![Карта города](docs/screenshots/map.png) | ![Планировщик маршрута](docs/screenshots/route.png) | ![Транспорт: остановки и маршруты](docs/screenshots/transport.png) |
 
-| Онлайн-карта | Табло остановки | Метро |
+| Онлайн-карта (превью с заглушкой) | Онлайн-маршрут (превью с заглушкой) | Поиск по России (превью) |
+| --- | --- | --- |
+| ![Онлайн-карта: превью с заглушкой Yandex MapKit](docs/screenshots/online-map.png) | ![Онлайн-маршрут: превью с заглушкой Yandex MapKit](docs/screenshots/online-route.png) | ![Поиск по России: превью листа](docs/screenshots/online-search.png) |
+
+| Live-транспорт (демо) | Табло остановки (демо) | Метро (демо) |
 | --- | --- | --- |
 | ![Live-трекинг транспорта](docs/screenshots/live.png) | ![Табло остановки](docs/screenshots/stop-board.png) | ![Схема метро](docs/screenshots/metro.png) |
 
@@ -88,6 +121,7 @@ adb shell am start -n com.mapsd3/.MainActivity
 | Material 3 | 1.5.0 (BOM), включая Expressive API | `gradle/libs.versions.toml` |
 | Activity Compose / Lifecycle / Core KTX | 1.12.4 / 2.10.0 / 1.19.1 | `gradle/libs.versions.toml` |
 | Иконки | `material-icons-extended` (из BOM) | `gradle/libs.versions.toml` |
+| **Yandex MapKit** | `com.yandex.android:maps.mobile:4.45.0-full` (Maven Central) | `gradle/libs.versions.toml` (`yandexMaps`) |
 | Тесты | JUnit 4.13.2 | `gradle/libs.versions.toml` |
 | `compileSdk` | 37.2 (`release(37)` + `minorApiLevel = 2`) | `app/build.gradle.kts` |
 | `minSdk` / `targetSdk` | 26 (Android 8.0) / 37 | `app/build.gradle.kts` |
@@ -95,7 +129,7 @@ adb shell am start -n com.mapsd3/.MainActivity
 | Генератор тем | Node.js + `@material/material-color-utilities` 0.2.7 | `tools/package.json` |
 | iOS-заготовка | Swift Package, iOS 17+, Swift 5.9 | `ios/MapsD3/Package.swift` |
 
-Внешних сетевых библиотек, ORM и DI-фреймворков нет: только AndroidX, Compose, Material 3 и JUnit.
+Сторонние зависимости: AndroidX, Compose, Material 3, JUnit и **Yandex MapKit**. ORM, DI-фреймворков, Retrofit/Ktor/OkHttp нет: единственный сетевой слой — MapKit.
 
 ---
 
@@ -106,44 +140,49 @@ md3_maps/
 ├── app/                                # Android-приложение (Compose UI)
 │   └── src/
 │       ├── main/java/com/mapsd3/
-│       │   ├── MainActivity.kt         # enableEdgeToEdge, ViewModel через фабрику
-│       │   ├── AppViewModel.kt         # настройки, избранное, pending*-переходы, AppTab
-│       │   ├── PreferencesStore.kt     # SharedPreferencesStore, InMemoryPreferencesStore
+│       │   ├── MapsD3Application.kt     # setApiKey, если ключ MapKit задан
+│       │   ├── MainActivity.kt          # enableEdgeToEdge, MapKitFactory.initialize, ViewModel
+│       │   ├── AppViewModel.kt          # настройки, избранное, onlineMapsEnabled, pending*-переходы
+│       │   ├── PreferencesStore.kt      # SharedPreferencesStore, InMemoryPreferencesStore
 │       │   └── ui/
-│       │       ├── MapsD3App.kt         # каркас: ShortNavigationBar / NavigationRail, Crossfade
-│       │       ├── components/         # MapsD3Components.kt, UiHelpers.kt
-│       │       ├── map/                # CityMap.kt, MetroMap.kt, MapStyle.kt
-│       │       ├── preview/            # PreviewGallery.kt (12 @Preview)
-│       │       ├── screens/            # Map, Navigator, Transport, LiveTransitTab,
-│       │       │                       # Metro, Settings, PlaceSearchSheet
-│       │       └── theme/              # Theme.kt, ThemePresets.kt, ThemePalettes.kt (генерируется)
-│       ├── test/java/com/mapsd3/        # AppStateTest.kt (4 теста)
-│       └── main/res/                   # иконка, строки, темы, backup-правила
+│       │       ├── MapsD3App.kt         # ShortNavigationBar / NavigationRail, Crossfade
+│       │       ├── components/          # MapsD3Components.kt, UiHelpers.kt
+│       │       ├── map/                 # CityMap.kt, MetroMap.kt, MapStyle.kt (офлайн)
+│       │       ├── preview/             # PreviewGallery.kt (15 @Preview)
+│       │       ├── screens/             # Map, Navigator, Transport, LiveTransitTab, Metro,
+│       │       │                        # Settings, PlaceSearchSheet (+ офлайн-обёртки)
+│       │       ├── theme/               # Theme.kt, ThemePresets.kt, ThemePalettes.kt (генерируется)
+│       │       └── yandex/              # Онлайн-слой Yandex MapKit:
+│       │                                # YandexConfig, YandexMap, YandexSearch, YandexRouting,
+│       │                                # YandexLocation, OnlineMapScreen, OnlineNavigatorScreen,
+│       │                                # OnlineSearchSheet
+│       ├── test/java/com/mapsd3/        # AppStateTest.kt (6), yandex/OnlineHelpersTest.kt (33)
+│       └── main/res/                    # иконка, строки, темы, backup-правила
 ├── core/                               # чистый Kotlin/JVM: данные и доменная логика
 │   └── src/
 │       ├── main/kotlin/com/mapsd3/
-│       │   ├── data/                   # MapData.kt, MetroData.kt, TransitData.kt, LiveTransit.kt
+│       │   ├── data/                    # MapData.kt, MetroData.kt, TransitData.kt, LiveTransit.kt
 │       │   └── export/IosDataExporter.kt
 │       └── test/kotlin/com/mapsd3/data/  # CoreDataTest.kt (5), LiveTransitTest.kt (6)
 ├── tools/
 │   ├── generate-themes.mjs             # генератор ThemePalettes.kt и DesignTokens.json
 │   └── package.json                    # @material/material-color-utilities
-├── ios/                                # iOS-заготовка (SwiftUI, см. ios/README.md)
-│   ├── Resources/                      # DesignTokens.json, metro.json, transit.json, map-data.json
-│   ├── MapsD3/                          # Swift Package: MapsD3Kit, MapsD3App, тесты
-│   └── scripts/                        # sync-resources.mjs, check-ios.mjs
+├── ios/                                # iOS-заготовка (SwiftUI, см. ios/README.md); онлайн-слой пока только Android
 ├── docs/
-│   ├── ARCHITECTURE.md                 # архитектура, live-фид, карта, метро, iOS/KMP
+│   ├── YANDEX_MAPS.md                  # ключ MapKit, онлайн-слой, лимиты, приватность, troubleshooting
+│   ├── ARCHITECTURE.md                 # архитектура, онлайн-слой, live-фид, карта, метро, iOS/KMP
 │   ├── DESIGN_SYSTEM.md                # как применён Material 3 Expressive
-│   ├── TESTING.md                      # тесты, превью, ручной чек-лист
+│   ├── TESTING.md                      # тесты, превью, ручной чек-лист (в т.ч. онлайн-режима)
 │   ├── ROADMAP.md                      # сделано и планы
-│   ├── RELEASE.md                      # подпись, сборка и публикация релиза
-│   ├── releases/v1.0.0.md              # release notes первого релиза
+│   ├── RELEASE.md                      # подпись, сборка (с ключом и без), публикация релиза
+│   ├── releases/v1.1.0.md              # release notes 1.1.0
+│   ├── releases/v1.0.0.md              # release notes 1.0.0
 │   ├── ios-port.md                     # заметки о переносе на iOS
 │   ├── design-tokens.json              # генерируется tools/generate-themes.mjs
-│   └── screenshots/                    # 12 скриншотов для README
-├── .github/workflows/android.yml       # CI: тесты, debug APK, проверка release-сборки
-├── keystore.properties                 # локальная подпись (в .gitignore, в репозиторий не входит)
+│   └── screenshots/                    # скриншоты для README (превью, не с устройства)
+├── .github/workflows/android.yml       # CI: тесты, debug APK, проверка release-сборки (без ключа = офлайн)
+├── keystore.properties                 # локальная подпись (в .gitignore)
+├── local.properties                    # sdk.dir и MAPKIT_API_KEY (в .gitignore)
 ├── build.gradle.kts, settings.gradle.kts, gradle.properties
 └── gradle/libs.versions.toml, gradle/wrapper/
 ```
@@ -154,38 +193,35 @@ md3_maps/
 
 ### Требования
 
-- **JDK 17 или новее** (проект компилируется под Java 17; сборка и тесты проверены на JDK 17.0.1). Удобно взять JBR из Android Studio: `C:\Program Files\Android\Android Studio\jbr`.
-- **Android SDK**:
-  - Platform **Android 37.2** (`platforms;android-37.2`) — именно она указана в `compileSdk { version = release(37) { minorApiLevel = 2 } }`;
-  - Build-Tools **37.0.0** (подойдёт и более новая версия);
-  - Platform-Tools (`adb`).
-- Android Studio с поддержкой AGP 9.5.3 и Compose BOM 2026.12.00 — для запуска и просмотра `@Preview` (сборка из командной строки работает и без неё).
-
-Установить компоненты SDK через `sdkmanager`:
+- **JDK 17 или новее** (проверено на JDK 17.0.1; удобно взять JBR из Android Studio: `C:\Program Files\Android\Android Studio\jbr`).
+- **Android SDK**: Platform **Android 37.2** (`platforms;android-37.2`), Build-Tools **37.0.0**, Platform-Tools (`adb`).
+- **Ключ Yandex MapKit** — необязателен: без него приложение собирается и работает в офлайн-режиме. Для онлайн-карт нужен ключ продукта MapKit SDK (см. [`docs/YANDEX_MAPS.md`](docs/YANDEX_MAPS.md)).
 
 ```powershell
 $env:ANDROID_HOME = "D:\Android\Sdk"
 & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" "platforms;android-37.2" "build-tools;37.0.0" "platform-tools"
 ```
 
-### Переменные окружения и сборка
+### Сборка
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "D:\Android\Sdk"
 $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 
-# Путь к SDK можно не задавать в ANDROID_HOME, а прописать в local.properties:
+# local.properties в корне проекта:
 # sdk.dir=D\:\\Android\\Sdk
+# MAPKIT_API_KEY=ваш_ключ_MapKit        (или $env:MAPKIT_API_KEY = "...")
+# Без MAPKIT_API_KEY собирается офлайн-вариант.
 
 .\gradlew.bat :app:assembleDebug
 ```
 
-Готовый debug-APK: **`app\build\outputs\apk\debug\app-debug.apk`** (applicationId `com.mapsd3`).
+Готовый debug-APK: **`app\build\outputs\apk\debug\app-debug.apk`** (`com.mapsd3`). После изменения ключа пересоберите APK — ключ вшивается в `BuildConfig` при компиляции.
 
 ### Release-сборка
 
-Для подписи выпуска нужен локальный `keystore.properties` в корне репозитория (он в `.gitignore`; формат и выпуск описаны в [`docs/RELEASE.md`](docs/RELEASE.md)).
+Нужен локальный `keystore.properties` в корне (в `.gitignore`; формат и выпуск — в [`docs/RELEASE.md`](docs/RELEASE.md)), а для онлайн-карт — `MAPKIT_API_KEY`.
 
 ```powershell
 .\gradlew.bat :app:assembleRelease :app:bundleRelease
@@ -193,19 +229,17 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 # app\build\outputs\bundle\release\app-release.aab
 ```
 
-Без `keystore.properties` (например, в CI) release-сборка всё равно проверяется R8, но остаётся неподписанной.
+Без `keystore.properties` (например, в CI) release-сборка проверяется R8, но остаётся неподписанной; без `MAPKIT_API_KEY` она собирается в офлайн-вариант.
 
 ### Установка на устройство или эмулятор
 
 ```powershell
-# Убедитесь, что устройство видно
 adb devices
-
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.mapsd3/.MainActivity
 ```
 
-Если `local.properties` уже содержит `sdk.dir`, переменную `ANDROID_HOME` можно не задавать. Файл `local.properties` машинно-зависимый — не переносите его на другую машину.
+`local.properties` машинно-зависимый и в `.gitignore` — не переносите его на другую машину и не коммитьте.
 
 ---
 
@@ -215,115 +249,78 @@ adb shell am start -n com.mapsd3/.MainActivity
 .\gradlew.bat :core:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
-- `:core:test` — `CoreDataTest` (5 тестов) и `LiveTransitTest` (6 тестов);
-- `:app:testDebugUnitTest` — `AppStateTest` (4 теста);
-- всего **15 JVM-тестов**, все проходят (проверено 30.12.2026; 0 падений, 0 пропусков).
+- `:core:test` — `CoreDataTest` (5) и `LiveTransitTest` (6) = **11**;
+- `:app:testDebugUnitTest` — `AppStateTest` (6) и `OnlineHelpersTest` (33, чистые функции и модели онлайн-слоя: `parseDurationMinutes`, `parseDistanceKm`/`formatKm`, `polylineLengthKm`, `geoPointAlong`, `boundsOf`, `russiaCities`, `russiaSearchBounds`, модели) = **39**;
+- всего **50 JVM-тестов**, все проходят (проверено 30.12.2026; 0 падений, 0 пропусков).
 
-Отчёты: `core\build\reports\tests\test\index.html` и `app\build\reports\tests\testDebugUnitTest\index.html`. Подробная таблица покрытия, ограничения и чек-лист ручной проверки — в [`docs/TESTING.md`](docs/TESTING.md).
+Отчёты: `core\build\reports\tests\test\index.html` и `app\build\reports\tests\testDebugUnitTest\index.html`. Подробная таблица, ограничения и чек-лист ручной проверки (включая онлайн-режим) — в [`docs/TESTING.md`](docs/TESTING.md).
 
-**CI:** workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) (GitHub Actions, `ubuntu-latest`, JDK 17) устанавливает Android SDK 37.2 и build-tools 37.0.0, проверяет iOS-ресурсы (`node ios/scripts/check-ios.mjs`), запускает `:core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease` (R8-сборка без подписи в CI) и загружает `app-debug.apk` артефактом `mapsd3-debug`. Подписанные release-ассеты собираются локально и прикрепляются к GitHub Release.
-
----
-
-## Генерация тем
-
-Палитры не пишутся руками: `ThemePalettes.kt` и JSON-токены генерируются из seed-цветов через Material Color Utilities (`SchemeTonalSpot`).
-
-```powershell
-# из корня репозитория (зависимость уже установлена в tools\node_modules)
-node tools\generate-themes.mjs
-
-# если node_modules отсутствует
-cd tools; npm ci; cd ..
-node tools\generate-themes.mjs
-```
-
-Скрипт перезаписывает три файла:
-
-- `app\src\main\java\com\mapsd3\ui\theme\ThemePalettes.kt` — 36 схем `ColorScheme`;
-- `docs\design-tokens.json` — справочник токенов (не редактируйте вручную);
-- `ios\Resources\DesignTokens.json` — те же токены для iOS.
-
-После генерации для iOS-пакета скопируйте ресурсы: `node ios\scripts\sync-resources.mjs`.
-
----
-
-## Экспорт данных для iOS
-
-```powershell
-.\gradlew.bat :core:exportIosData
-node ios\scripts\sync-resources.mjs
-node ios\scripts\check-ios.mjs
-```
-
-Задача `:core:exportIosData` (модуль `:core`, класс `com.mapsd3.export.IosDataExporterKt`) выгружает в `ios\Resources`:
-
-- `metro.json` — 14 линий со станциями, 14 сводок, 14 названий пересадочных узлов;
-- `transit.json` — 28 остановок и 10 маршрутов;
-- `map-data.json` — размеры схемы, 25 дорог, 5 водоёмов, 8 парков, 97 кварталов, 38 мест.
-
-`sync-resources.mjs` копирует `ios\Resources\*.json` внутрь таргета `MapsD3Kit` (SwiftPM требует ресурсы внутри каталога таргета), `check-ios.mjs` проверяет JSON, копии и соответствие Swift-моделей без Xcode.
+**CI:** [`.github/workflows/android.yml`](.github/workflows/android.yml) (GitHub Actions, `ubuntu-latest`, JDK 17) ставит Android SDK 37.2 и build-tools 37.0.0, проверяет iOS-ресурсы (`node ios/scripts/check-ios.mjs`), запускает `:core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease` и загружает `app-debug.apk` артефактом `mapsd3-debug`. Ключа MapKit в CI нет, поэтому CI собирает офлайн-вариант. Подписанные release-ассеты собираются локально и прикрепляются к GitHub Release.
 
 ---
 
 ## Превью в Android Studio
 
-В `app\src\main\java\com\mapsd3\ui\preview\PreviewGallery.kt` — **12 `@Preview`** (412 × 915 dp): карта в светлой и ночной теме, маршрут, транспорт, онлайн-карта в двух темах, метро и выбранная линия, настройки, табло остановки, карточка маршрута, активная навигация. Превью используют `InMemoryPreferencesStore`, а `LocalInspectionMode` отключает искусственную задержку поиска маршрутов и рассчитывает маршрут сразу.
+В `app\src\main\java\com\mapsd3\ui\preview\PreviewGallery.kt` — **15 `@Preview`** (412 × 915 dp): 12 прежних (карта, маршрут, транспорт, live-транспорт, метро, настройки, табло, карточка маршрута, активная навигация) и 3 новых онлайн-превью — `PreviewOnlineMap`, `PreviewOnlineNavigator`, `PreviewOnlineSearch`.
 
-- В Android Studio: откройте `PreviewGallery.kt` и нажмите **Split / Design** у gutter-иконок `@Preview`.
-- Через CLI `android` из Android SDK Command-line Tools 24.0 (проверено; рендер не требует эмулятора или устройства). Ссылка на модуль `:app` обязательна:
+- В превью обёртки `MapScreen`/`NavigatorScreen` принудительно показывают офлайн-экраны (`LocalInspectionMode`), а в `PreviewOnline*` сам `YandexMap` заменён заглушкой «Yandex MapKit · онлайн-карта»: нативный рендерер MapKit в layoutlib не работает, а Compose-оверлеи онлайн-экранов рендерятся по-настоящему.
+- Превью используют `InMemoryPreferencesStore` и не ходят в сеть.
+- CLI (эмулятор не нужен): `android preview list --build-working-dir . :app`, затем `android preview render --build-working-dir . -o out\previews :app --fqn com.mapsd3.ui.preview.PreviewGalleryKt.PreviewOnlineMap`. Так сгенерированы PNG в `docs/screenshots/`.
+
+---
+
+## Генерация тем и экспорт для iOS
 
 ```powershell
-# список всех @Preview в модуле
-android preview list --build-working-dir . :app
+# палитры и токены: ThemePalettes.kt, docs/design-tokens.json, ios/Resources/DesignTokens.json
+node tools\generate-themes.mjs
 
-# рендер одного или нескольких превью в PNG (+ JSON-дерево компонентов)
-android preview render --build-working-dir . -o out\previews :app `
-  --fqn com.mapsd3.ui.preview.PreviewGalleryKt.PreviewMapEmerald
+# данные для iOS: metro.json, transit.json, map-data.json
+.\gradlew.bat :core:exportIosData
+node ios\scripts\sync-resources.mjs
+node ios\scripts\check-ios.mjs
 ```
 
-Именно так сгенерированы все 12 изображений в `docs/screenshots/` (PNG 1080 × 2400). Подробнее — в [`docs/TESTING.md`](docs/TESTING.md).
+Палитры не правятся руками: `tools/generate-themes.mjs` строит 36 `ColorScheme` из seed-цветов через Material Color Utilities (`SchemeTonalSpot`). `sync-resources.mjs` копирует JSON в таргет `MapsD3Kit`, `check-ios.mjs` проверяет схемы, копии и соответствие Swift-моделей без Xcode. Онлайн-слой Яндекса в `ios/` пока не переносился.
 
 ---
 
 ## Как это работает
 
-1. **Офлайн-данные.** `:core` не зависит от Android: `MapData`, `MetroData`, `TransitData` — это `object`'ы с неизменяемыми списками и чистыми функциями поиска и расчётов. Никаких сетевых запросов и базы данных нет.
-2. **Детерминированные маршруты.** `MapData.routes(from, to)` строит кривые Catmull-Rom по 5 опорным точкам, сид берётся из FNV-1a-хеша пары мест, а амплитуда изгиба подбирается двоичным поиском (48 итераций) под целевую длину. Один и тот же запрос всегда даёт один и тот же маршрут.
-3. **Детерминированный live-фид.** `LiveTransit.vehiclesAt(epochSeconds)` не хранит состояние: положение каждой из 20 машин вычисляется из секунды эпохи по формуле фазы (полный оборот — 240 с, половина — 120 с) и интерполяции вдоль полилинии остановок. `stopArrivals(...)` так же вычисляет ETA, время прибытия и два следующих рейса. Экраны раз в секунду передают `System.currentTimeMillis() / 1000L`, поэтому любой тик, возврат из фона или другое устройство дают одинаковую картину для одной и той же секунды.
-4. **Состояние.** `AppViewModel` хранит настройки, избранное и запросы кросс-экранных переходов (`pendingDestinationId`, `pendingMapFocus`, `pendingStopId`, `pendingLiveVehicleId`, `pendingLiveRouteId`), сохраняя их через `PreferencesStore`. Экраны читают `pending*` в `LaunchedEffect` и сразу сбрасывают после обработки.
-5. **Замена на реальный API.** Модели `LiveVehicle`, `StopArrival`, `NavRoute`, `TransitRoute` уже отделяют UI от источника данных. Достаточно заменить вызовы `LiveTransit.vehiclesAt` / `vehicleById` / `vehiclesForRoute` / `stopArrivals` и `MapData.routes` на репозиторий с тем же контрактом (REST + WebSocket/SSE, кэш) и собирать результат в `StateFlow` во `AppViewModel`. Точки замены перечислены в [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#замена-live-фида-на-backend).
-
-Архитектура, формулы, преобразования камеры, метро и переносимость на iOS подробно описаны в [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); дизайн-решения — в [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+1. **Онлайн-слой.** `MapsD3Application` регистрирует ключ MapKit, `MainActivity` инициализирует нативный SDK. Обёртки `MapScreen`/`NavigatorScreen` выбирают онлайн-экран, если `!LocalInspectionMode && YandexConfig.hasApiKey && vm.onlineMapsEnabled`. `OnlineMapScreen` использует `YandexMap` (Compose-обёртка над `MapView` с контроллером камеры, маркеров и полилиний) и `OnlineSearchSheet` → `YandexSearchController`; `OnlineNavigatorScreen` — `YandexRouteController` (авто/транспорт/пешком) и полноэкранную симуляцию по геометрии маршрута. Подробно — [`docs/YANDEX_MAPS.md`](docs/YANDEX_MAPS.md) и [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#12-онлайн-слой-yandex-mapkit).
+2. **Офлайн-данные.** `:core` не зависит от Android: `MapData`, `MetroData`, `TransitData` — `object`'ы с неизменяемыми списками и чистыми функциями поиска и расчётов; сетевых запросов и БД нет.
+3. **Детерминированные маршруты и live-фид (демо).** `MapData.routes(from, to)` строит кривые Catmull-Rom по 5 опорным точкам с сидом FNV-1a; `LiveTransit.vehiclesAt(epochSeconds)` и `stopArrivals(...)` вычисляют положение 20 машин, ETA и два следующих рейса из секунды эпохи без хранения состояния.
+4. **Состояние.** `AppViewModel` хранит настройки, избранное и одноразовые запросы переходов (`pendingDestinationId`, `pendingOnlineDestination`, `pendingMapFocus`, `pendingStopId`, `pendingLiveVehicleId`, `pendingLiveRouteId`), сохраняя настройки и избранное через `PreferencesStore`.
 
 ---
 
 ## Ограничения
 
-- **Демонстрационные данные.** Карта, места, остановки, маршруты, линии и станции — условная стилизованная схема Москвы, а не реальная геометрия и не официальные расписания. Координаты — в условной сетке 1000 × 760.
-- **Офлайн-симуляция вместо сети.** Живой транспорт, ETA, пробки, загрузка и скорость рассчитываются формулами. Пробки на карте — детерминированный цвет от хеша названия дороги (только магистрали и шоссе); оценка «Пробки N балла» в `NearbyCard` — константа `4`.
-- **Нет реального GPS и геолокации.** Позиция пользователя зашита константами `USER_X = 548f`, `USER_Y = 402f` в `MapScreen.kt`; кнопка «Где я» лишь наводит камеру на эту точку. Разрешения на геолокацию в манифесте не запрашиваются.
-- **Навигация — симуляция.** В `NavigationActiveView` прогресс растёт на `0.005` каждые 140 мс (около 28 с на весь маршрут) и не зависит от скорости, расстояния или GPS; шаги переключаются равномерно по прогрессу.
-- **Нет сетевого API, WebSocket/SSE, push-уведомлений, картографических тайлов и загрузки изображений.** В проекте нет Retrofit/Ktor/OkHttp, Room, DataStore, Hilt/Koin и Navigation Compose; навигация — это состояние `AppViewModel` и `Crossfade` между четырьмя вкладками.
-- **Настройки — в `SharedPreferences`.** Избранное и оформление хранятся в `mapsd3_prefs`; экспорта/импорта настроек нет.
-- **iOS — заготовка.** Код в `ios/` (Swift Package, iOS 17+) написан без Xcode и не компилировался; проверен только скриптом `ios/scripts/check-ios.mjs`. Часть экранов там — заглушки.
-- **Тесты только JVM.** Instrumented- и Compose UI-тестов нет; жесты, Canvas-отрисовка и пиксельные размеры проверяются вручную и через `@Preview`.
-- **Релизная подпись.** Release собирается с `isMinifyEnabled = true`, `isShrinkResources = true` и подписывается ключом `mapsd3` (APK Signature Scheme v2 + v3). Keystore и `keystore.properties` намеренно не коммитятся; без них release-сборка неподписана. Резервная копия ключа — обязательное условие для будущих обновлений приложения в Google Play.
-- **Локализация.** Интерфейс русскоязычный; строки в основном заданы прямо в Composable-функциях, а не в `strings.xml`.
+- **Онлайн-режим не проверялся на устройстве или эмуляторе.** В среде разработки нет аппаратной виртуализации: проверены компиляция, 50 тестов, R8-сборка, APK/AAB, подпись и хеши; реальный рендеринг карты, поиск, маршруты и геолокация требуют ручной проверки по чек-листу [`docs/TESTING.md`](docs/TESTING.md#8-проверка-онлайн-режима-yandex-mapkit).
+- **Расписания, табло, live-транспорт и метро — демо.** Они не подключены к Яндекс.Расписаниям и считаются локально; офлайн-карта и офлайн-маршруты — стилизованная схема Москвы, а не реальная геометрия.
+- **Активная навигация в онлайне — симуляция** по реальной полилинии маршрута с постоянной скоростью (≈ 36 с на маршрут), без GPS-трекинга, пересчёта при отклонении и голосовых подсказок.
+- **APK ≈ 143 МБ** из-за нативных библиотек MapKit для 4 ABI; AAB ≈ 66 МБ меньше за счёт split по ABI. В CI ключа нет — CI собирает офлайн-вариант.
+- **Ключ MapKit не в репозитории:** `local.properties` в `.gitignore`; release-ключ и `keystore.properties` тоже локальные.
+- **Скриншоты — превью, не снимки с устройства:** офлайн-демо и онлайн-экраны с заглушкой карты (реальные тайлы Яндекса в `@Preview` не рендерятся).
+- **iOS — заготовка:** `ios/` не компилировался в Xcode, проверен только `ios/scripts/check-ios.mjs`; онлайн-слой пока только в Android.
+- **Тесты только JVM:** instrumented- и Compose UI-тестов нет; жесты, Canvas и карта проверяются вручную и через `@Preview`.
+- **Локализация:** интерфейс русскоязычный, строки в основном в Composable-функциях, а не в `strings.xml`.
 
 ---
 
 ## Планы
 
-Краткосрочно: реальный backend (REST + WebSocket/SSE) за интерфейсом репозитория, GPS и геолокация, маршруты общественного транспорта по расписанию, доведение размеров кастомных кнопок до 48 dp, Compose UI- и screenshot-тесты. Среднесрочно: офлайн-тайлы и реальная геометрия карты, сборка и развитие iOS-версии в Xcode, общий KMP-модуль, виджеты и Wear OS. Подробная дорожная карта с точками изменения кода — в [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Реальные расписания и метро (Яндекс.Расписания / GTFS), проверка онлайн-режима на устройствах и в CI с ключом, уменьшение APK через ABI splits/App Bundle, офлайн-кэш карт, интеграция Yandex MapKit в iOS и общий KMP-модуль, Compose UI- и screenshot-тесты. Подробно — [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ---
 
 ## Документация
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — модули, слои, поток данных, состояние, live-фид, карта и камера, метро, темы, iOS/KMP.
+- [`docs/YANDEX_MAPS.md`](docs/YANDEX_MAPS.md) — ключ MapKit, ограничения ключа, онлайн-слой, архитектура, лимиты, troubleshooting, приватность.
+- [`docs/releases/v1.1.0.md`](docs/releases/v1.1.0.md) — release notes 1.1.0.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — модули, слои, поток данных, онлайн-слой, live-фид, карта и камера, метро, темы, iOS/KMP.
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — цвет, типографика, формы, motion, компоненты, доступность.
-- [`docs/TESTING.md`](docs/TESTING.md) — что и как проверяется, превью, ручной чек-лист.
+- [`docs/TESTING.md`](docs/TESTING.md) — тесты, превью, ручной чек-лист.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — что сделано и что дальше.
-- [`docs/RELEASE.md`](docs/RELEASE.md) — подпись, сборка APK/AAB, проверка и публикация GitHub Release.
+- [`docs/RELEASE.md`](docs/RELEASE.md) — подпись, сборка APK/AAB с ключом и без, проверка и публикация GitHub Release.
 - [`docs/ios-port.md`](docs/ios-port.md) и [`ios/README.md`](ios/README.md) — iOS-заготовка.

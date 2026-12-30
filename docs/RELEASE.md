@@ -6,15 +6,18 @@
 
 | Параметр | Значение |
 | --- | --- |
-| Версия | `1.0.0` (`versionName = "1.0.0"`) |
-| `versionCode` | `1` |
+| Версия | `1.1.0` (`versionName = "1.1.0"`) |
+| `versionCode` | `2` |
 | `applicationId` / `namespace` | `com.mapsd3` |
-| Тег | `v1.0.0` |
-| GitHub Release | <https://github.com/Exeshn1k/mapsd3/releases/tag/v1.0.0> |
+| Тег | `v1.1.0` |
+| GitHub Release | <https://github.com/Exeshn1k/mapsd3/releases/tag/v1.1.0> |
+| Release notes | [`releases/v1.1.0.md`](releases/v1.1.0.md) |
 | minSdk / targetSdk / compileSdk | 26 / 37 / 37.2 |
-| R8 | `isMinifyEnabled = true`, `isShrinkResources = true` |
+| Онлайн-карты | `com.yandex.android:maps.mobile:4.45.0-full` (Maven Central), ключ `MAPKIT_API_KEY` при сборке |
+| R8 | `isMinifyEnabled = true`, `isShrinkResources = true` (keep-правила MapKit из AAR) |
 | Подпись APK | APK Signature Scheme v2 + v3 (v1 отключён, т.к. minSdk 26) |
 | Сертификат подписи | `CN=mapsd3, OU=Mobile, O=mapsd3, L=Moscow, C=RU` |
+| SHA-1 сертификата | `2D:49:ED:E2:87:F4:03:E1:B0:E7:20:BF:12:C1:80:60:E4:4B:EA:CF` |
 | SHA-256 сертификата | `5597bd7e7717c469f07a3ca49951b14d3712cc92b7e6429ba77feb8532bddb39` |
 | Действителен до | 2054-05-17 |
 
@@ -22,18 +25,42 @@
 
 | Файл | Размер | SHA-256 |
 | --- | --- | --- |
-| `mapsd3-1.0.0.apk` | 1 659 953 Б | `56cbf1d8f80ff4264cabfcac6cd1736feb2ba6dd6d8b6f251ec48ca0faf54a04` |
-| `mapsd3-1.0.0.aab` | 4 261 380 Б | `f0fc2c9ead3b99d0268e9186d9912d83b49a125b18c77e4d21caea5b3e080486` |
-| `mapping-1.0.0.zip` | 2 749 134 Б | `f9de900d2602d9399aa03221049020b3f66b0070b4f2abcb45d1e54b38ec5ef9` |
+| `mapsd3-1.1.0.apk` | 143 399 314 Б | `1d3e44af1355449f0d13b11cb424d06a2fddc21c1bc898120024e8ecc4075cf8` |
+| `mapsd3-1.1.0.aab` | 65 807 742 Б | `87b32fee4c1fb4c341b1acd7f758d2680b17096f38476aa3de0895484899c2b4` |
+| `mapping-1.1.0.zip` | 3 348 638 Б | `d118314f23e449a55846fae20c45c1d7e70ba1cf687d5a7c175957d0f5d47ef9` |
 | `SHA256SUMS.txt` | — | содержит суммы трёх файлов выше |
 
-`mapping-1.0.0.zip` — R8 mapping для расшифровки стектрейсов релизной сборки (не нужен для установки).
+`mapping-1.1.0.zip` — R8 mapping для расшифровки стектрейсов релизной сборки (не нужен для установки). APK universal: содержит нативные библиотеки MapKit (`libmaps-mobile.so`) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, поэтому весит ≈ 143 МБ (136,8 МиБ); AAB меньше (≈ 62,8 МиБ) за счёт split по ABI.
+
+> Если после финальной пересборки размеры или хеши изменились, обновите таблицу выше, `SHA256SUMS.txt` и [`releases/v1.1.0.md`](releases/v1.1.0.md).
+
+## Ключ MapKit при сборке
+
+Онлайн-карты включаются, только если в сборку передан API-ключ Yandex MapKit. Ключ **не хранится в репозитории**:
+
+- `app/build.gradle.kts` читает `MAPKIT_API_KEY` из `local.properties` в корне проекта, иначе из переменной окружения `MAPKIT_API_KEY`, и пишет значение в `BuildConfig.MAPKIT_API_KEY`;
+- `local.properties` исключён в `.gitignore` (как и `keystore.properties`, `*.jks`, `release/`), ключ не коммитится и не попадает в документацию;
+- ключ должен быть выпущен для продукта MapKit SDK (Mobile SDK), статус Active; ограничения — package `com.mapsd3`, SHA-1 debug/release (таблица в [`YANDEX_MAPS.md`](YANDEX_MAPS.md#23-ограничения-ключа-package--sha-1));
+- после смены ключа нужна пересборка — значение вшивается в `BuildConfig` при компиляции.
+
+```properties
+# local.properties (локально, не в git)
+sdk.dir=D\:\\Android\\Sdk
+MAPKIT_API_KEY=ваш_ключ_MapKit
+```
+
+```powershell
+# или переменной окружения на время сборки
+$env:MAPKIT_API_KEY = "ваш_ключ_MapKit"
+```
+
+**Без ключа** (`MAPKIT_API_KEY` пуст или не задан) приложение собирается и работает в офлайн-режиме: `MapKitFactory.setApiKey/initialize` не вызываются, «Карта» и «Маршрут» показывают офлайн-экраны, переключатель «Яндекс Карты (онлайн)» в настройках неактивен. **В CI ключа нет** — GitHub Actions собирает офлайн-вариант (тесты, debug APK, проверка unsigned release-сборки). Релизные APK/AAB 1.1.0 собраны локально с ключом.
 
 ## Ключ подписи
 
 Релиз подписан ключом `mapsd3` (RSA 4096, alias `mapsd3`). **Keystore и пароли не хранятся в репозитории** и не должны туда попадать:
 
-- `.gitignore` исключает `keystore.properties`, `*.jks`, `*.keystore`, `*.p12`, `release/`;
+- `.gitignore` исключает `keystore.properties`, `*.jks`, `*.keystore`, `*.p12`, `release/`, `local.properties`;
 - в текущем окружении keystore и `keystore.properties` лежат в `C:\Users\admin\Documents\mapsd3-release\` (вне репозитория);
 - root-файл `keystore.properties` (тоже игнорируется git) содержит абсолютный путь к `.jks` и пароли и читается `app/build.gradle.kts`;
 - **сделайте резервную копию** `.jks` и паролей в защищённом месте. Без того же ключа невозможно выпустить обновление с тем же `applicationId` в Google Play; при утечке ключа злоумышленник сможет подписывать файлы от имени приложения.
@@ -63,6 +90,7 @@ keytool -genkeypair -v -keystore mapsd3-release.jks -alias mapsd3 `
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-17.0.1"
 $env:ANDROID_HOME = "D:\Android\Sdk"
 
+# MAPKIT_API_KEY — в local.properties или в $env:MAPKIT_API_KEY; без него соберётся офлайн-вариант
 # тесты, debug и подписанные release-артефакты
 .\gradlew.bat :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:bundleRelease --no-daemon
 
@@ -77,9 +105,9 @@ $env:ANDROID_HOME = "D:\Android\Sdk"
 ```powershell
 $rel = "release"   # каталог в .gitignore
 New-Item -ItemType Directory -Force -Path $rel | Out-Null
-Copy-Item app\build\outputs\apk\release\app-release.apk    "$rel\mapsd3-1.0.0.apk" -Force
-Copy-Item app\build\outputs\bundle\release\app-release.aab "$rel\mapsd3-1.0.0.aab" -Force
-Compress-Archive app\build\outputs\mapping\release\mapping.txt "$rel\mapping-1.0.0.zip" -Force
+Copy-Item app\build\outputs\apk\release\app-release.apk    "$rel\mapsd3-1.1.0.apk" -Force
+Copy-Item app\build\outputs\bundle\release\app-release.aab "$rel\mapsd3-1.1.0.aab" -Force
+Compress-Archive app\build\outputs\mapping\release\mapping.txt "$rel\mapping-1.1.0.zip" -Force
 
 Get-ChildItem $rel -File |
   Where-Object Name -ne "SHA256SUMS.txt" |
@@ -93,52 +121,64 @@ Get-ChildItem $rel -File |
 
 ```powershell
 $bt = "D:\Android\Sdk\build-tools\37.0.0"
-$apk = "release\mapsd3-1.0.0.apk"
+$apk = "release\mapsd3-1.1.0.apk"
 
-# выравнивание и подпись (должны быть v2: true и v3: true)
+# выравнивание и подпись (должны быть v2: true и v3: true, v1: false)
 & "$bt\zipalign.exe" -c -P 16 -v 4 $apk | Select-Object -Last 2
 & "$bt\apksigner.bat" verify --verbose --print-certs $apk
 
-# пакет, версия, название и точка входа
-& "$bt\aapt2.exe" dump badging $apk | Select-String "^package:|^application-label:|^launchable-activity:"
+# пакет, версия, название, точка входа и ABI
+& "$bt\aapt2.exe" dump badging $apk | Select-String "^package:|^application-label:|^launchable-activity:|^native-code:"
 
-# AAB подписан тем же ключом (jarsigner завершится с кодом 0)
-jarsigner -verify release\mapsd3-1.0.0.aab
+# AAB подписан тем же ключом (jarsigner завершится с "jar verified")
+jarsigner -verify release\mapsd3-1.1.0.aab
 ```
 
-Ожидаемые значения для `1.0.0`:
+Ожидаемые значения для `1.1.0`:
 
-- `package: name='com.mapsd3' versionCode='1' versionName='1.0.0'`;
+- `package: name='com.mapsd3' versionCode='2' versionName='1.1.0'`;
+- `targetSdkVersion:'37'`;
+- `native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'`;
 - `application-label:'mapsd3'`;
 - `launchable-activity: name='com.mapsd3.MainActivity'`;
-- `Verifies`, `Verified using v2 scheme: true`, `Verified using v3 scheme: true`;
-- отпечаток сертификата SHA-256 — `5597bd7e…bddb39` (см. таблицу выше).
+- `Verifies`, `Verified using v2 scheme: true`, `Verified using v3 scheme: true`, v1: `false`;
+- отпечаток сертификата SHA-256 — `5597bd7e…bddb39` (см. таблицу выше);
+- `jar verified` для AAB;
+- 50 JVM-тестов (`:core:test` — 11, `:app:testDebugUnitTest` — 39) без падений.
 
 ## Публикация GitHub Release
 
-Release notes хранятся в репозитории: [`docs/releases/v1.0.0.md`](releases/v1.0.0.md).
+Release notes хранятся в репозитории: [`docs/releases/v1.1.0.md`](releases/v1.1.0.md).
 
 ```powershell
 # из корня репозитория; gh должен быть авторизован (gh auth login)
-git tag -a v1.0.0 -m "mapsd3 1.0.0"
+git tag -a v1.1.0 -m "mapsd3 1.1.0 — онлайн-карты Яндекса"
 git push origin main --tags
 
-gh release create v1.0.0 `
-  release\mapsd3-1.0.0.apk `
-  release\mapsd3-1.0.0.aab `
-  release\mapping-1.0.0.zip `
+gh release create v1.1.0 `
+  release\mapsd3-1.1.0.apk `
+  release\mapsd3-1.1.0.aab `
+  release\mapping-1.1.0.zip `
   release\SHA256SUMS.txt `
   --repo Exeshn1k/mapsd3 `
-  --title "mapsd3 1.0.0 — первый релиз" `
-  --notes-file docs\releases\v1.0.0.md `
+  --title "mapsd3 1.1.0 — онлайн-карты Яндекса" `
+  --notes-file docs\releases\v1.1.0.md `
   --latest
 ```
+
+## История релизов
+
+| Версия | `versionCode` | Дата | Ассеты (размер / SHA-256) | Notes |
+| --- | --- | --- | --- | --- |
+| `1.1.0` | 2 | 30.12.2026 | `mapsd3-1.1.0.apk` 143 399 314 Б / `1d3e44af…4075cf8`; `mapsd3-1.1.0.aab` 65 807 742 Б / `87b32fee…4899c2b4`; `mapping-1.1.0.zip` 3 348 638 Б / `d118314f…0f5d47ef9` | [`releases/v1.1.0.md`](releases/v1.1.0.md) |
+| `1.0.0` | 1 | 30.12.2026 | `mapsd3-1.0.0.apk` 1 659 953 Б / `56cbf1d8f80ff4264cabfcac6cd1736feb2ba6dd6d8b6f251ec48ca0faf54a04`; `mapsd3-1.0.0.aab` 4 261 380 Б / `f0fc2c9ead3b99d0268e9186d9912d83b49a125b18c77e4d21caea5b3e080486`; `mapping-1.0.0.zip` 2 749 134 Б / `f9de900d2602d9399aa03221049020b3f66b0070b4f2abcb45d1e54b38ec5ef9` | [`releases/v1.0.0.md`](releases/v1.0.0.md) |
 
 ## Чек-лист следующего релиза
 
 1. Поднять `versionCode` (на 1 больше) и `versionName` в `app/build.gradle.kts`.
-2. Обновить `docs/releases/vX.Y.Z.md`, таблицу в этом файле и ссылки в `README.md`.
-3. Прогнать `:core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:bundleRelease`.
-4. Проверить APK через `zipalign`, `apksigner`, `aapt2`; проверить AAB через `jarsigner`.
-5. Пересчитать `SHA256SUMS.txt`, создать тег и GitHub Release, приложить APK, AAB, mapping и суммы.
-6. Убедиться, что GitHub Actions зелёный (CI собирает debug APK и проверяет unsigned release-сборку).
+2. Обновить `docs/releases/vX.Y.Z.md`, таблицу в этом файле, историю релизов и ссылки в `README.md`.
+3. Проверить ключ MapKit: `MAPKIT_API_KEY` в локальном `local.properties` (не в git), ключ активен, ограничения package/SHA-1 актуальны; для онлайн-режима — ключ в сборке.
+4. Прогнать `:core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:bundleRelease`; проверить онлайн-режим на устройстве по чек-листу [`TESTING.md`](TESTING.md#8-проверка-онлайн-режима-yandex-mapkit).
+5. Проверить APK через `zipalign`, `apksigner`, `aapt2`; проверить AAB через `jarsigner`; убедиться, что keep-правила MapKit попали в `mapping/release/configuration.txt`.
+6. Пересчитать `SHA256SUMS.txt`, создать тег и GitHub Release, приложить APK, AAB, mapping и суммы; убедиться, что ключ и keystore не попали в коммит.
+7. Убедиться, что GitHub Actions зелёный (CI без ключа собирает офлайн-вариант: тесты, debug APK и проверку unsigned release-сборки).

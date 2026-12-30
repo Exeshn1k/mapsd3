@@ -61,40 +61,35 @@ fun MapsD3App(
         ) {
             val wide = maxWidth >= 720.dp
             val scheme = MaterialTheme.colorScheme
-            if (vm.navigationActive) {
-                // Navigation is a focused, full-screen hero moment: navigation chrome steps aside.
-                CurrentScreen(
-                    vm = vm,
-                    darkTheme = darkTheme,
-                    previewMetroLineId = previewMetroLineId,
-                    previewMetroStationId = previewMetroStationId,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (wide) {
+            // Navigation is a focused, full-screen hero moment: only the navigation chrome steps aside
+            // while the current screen stays composed, so its active-route state is never lost.
+            if (wide) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    NavigationRail(
-                        containerColor = scheme.surfaceContainer,
-                        header = { BrandMark(size = 44.dp, onClick = { vm.settingsOpen = true }) },
-                    ) {
-                        AppTab.entries.forEach { tab ->
-                            val selected = vm.selectedTab == tab
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { vm.selectedTab = tab },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label,
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = tab.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    )
-                                },
-                            )
+                    if (!vm.navigationActive) {
+                        NavigationRail(
+                            containerColor = scheme.surfaceContainer,
+                            header = { BrandMark(size = 44.dp, onClick = { vm.settingsOpen = true }) },
+                        ) {
+                            AppTab.entries.forEach { tab ->
+                                val selected = vm.selectedTab == tab
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { vm.selectedTab = tab },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.label,
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = tab.label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                     Box(
@@ -126,27 +121,29 @@ fun MapsD3App(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    ShortNavigationBar(containerColor = scheme.surfaceContainer) {
-                        AppTab.entries.forEach { tab ->
-                            val selected = vm.selectedTab == tab
-                            ShortNavigationBarItem(
-                                selected = selected,
-                                onClick = { vm.selectedTab = tab },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label,
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = tab.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                    )
-                                },
-                            )
+                    if (!vm.navigationActive) {
+                        ShortNavigationBar(containerColor = scheme.surfaceContainer) {
+                            AppTab.entries.forEach { tab ->
+                                val selected = vm.selectedTab == tab
+                                ShortNavigationBarItem(
+                                    selected = selected,
+                                    onClick = { vm.selectedTab = tab },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.label,
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = tab.label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                 }

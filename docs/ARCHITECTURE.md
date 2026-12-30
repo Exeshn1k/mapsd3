@@ -6,7 +6,7 @@
 
 ## 1. Принципы
 
-- **Offline-first.** Приложение не делает сетевых запросов: все данные лежат в `:core` как неизменяемые списки, а «реальное время» вычисляется детерминированно из секунды эпохи.
+- **Гибрид: онлайн-слой Яндекса + офлайн-ядро.** С версии 1.1.0 приложение умеет работать с Yandex MapKit (карта России, поиск, маршруты, пробки, геолокация), если в сборке есть ключ MapKit и включён переключатель «Яндекс Карты (онлайн)». Без ключа, без сети или при выключенном переключателе работает офлайн-режим: данные лежат в `:core` как неизменяемые списки, а «реальное время» (демо) вычисляется детерминированно из секунды эпохи. Онлайн-слой изолирован в `ui/yandex` и не проникает в `:core`.
 - **Чистое ядро.** Модуль `:core` — обычный Kotlin/JVM без Android-зависимостей. Его можно запускать в JVM-тестах, экспортировать в JSON и повторить на Swift.
 - **Один источник истины для состояния.** Настройки, избранное и кросс-экранные переходы живут в `AppViewModel`; экраны хранят только локальное UI-состояние (`rememberSaveable`).
 - **Один Activity, навигация состоянием.** `MainActivity` выставляет `MapsD3App`, а переключение вкладок — это `Crossfade` по `vm.selectedTab`. Navigation Compose, фрагментов и DI-фреймворков нет.
@@ -18,14 +18,16 @@
 
 ```text
 :app (Android, Compose)
- ├─ MainActivity, MapsD3App          — точка входа и каркас
+ ├─ MapsD3Application, MainActivity, MapsD3App — ключ/инициализация MapKit, точка входа и каркас
  ├─ AppViewModel, PreferencesStore    — состояние и персистентность
  ├─ ui/theme                           — темы, палитры, формы, motion
- ├─ ui/screens + ui/components        — экраны и переиспользуемые элементы
- ├─ ui/map                             — CityMap, MetroMap, MapStyle
- └─ ui/preview                         — 12 @Preview
+ ├─ ui/screens + ui/components        — офлайн-экраны (и обёртки онлайн/офлайн) и элементы
+ ├─ ui/yandex                          — онлайн-слой Yandex MapKit (карта, поиск, маршруты, геолокация)
+ ├─ ui/map                             — CityMap, MetroMap, MapStyle (офлайн)
+ └─ ui/preview                         — 15 @Preview (12 офлайн + 3 онлайн)
         │  зависит от
         ▼
+Yandex MapKit 4.45.0-full (com.yandex.android:maps.mobile) — только из ui/yandex, MapsD3Application, MainActivity
 :core (чистый Kotlin/JVM)
  ├─ data/MapData                       — карта, места, генератор маршрутов
  ├─ data/MetroData                     — линии, станции, сводки, поиск
@@ -40,7 +42,7 @@ ios/MapsD3 (Swift Package)   ←  ios/Resources/*.json (экспорт из :cor
 | Модуль / каталог | Тип | Зависимости | Назначение |
 | --- | --- | --- | --- |
 | `:core` | Kotlin/JVM, плагин `kotlin.jvm` 2.4.21 | только JUnit для тестов | Данные, поиск, генерация маршрутов, live-фид, экспорт JSON |
-| `:app` | Android application, AGP 9.5.3 | `:core`, AndroidX, Compose BOM 2026.12.00, Material 3 1.5.0, icons-extended | UI, состояние, темы, Canvas-карты, превью |
+| `:app` | Android application, AGP 9.5.3 | `:core`, AndroidX, Compose BOM 2026.12.00, Material 3 1.5.0, icons-extended, Yandex MapKit `4.45.0-full` | UI, состояние, темы, Canvas-карты, онлайн-слой Яндекса, превью |
 | `tools/` | Node.js (ESM) | `@material/material-color-utilities` 0.2.7 | Генерация 36 цветовых схем и токенов |
 | `ios/` | Swift Package (iOS 17+) | Foundation, SwiftUI | Заготовка iOS-приложения, потребляет JSON из `ios/Resources` |
 
@@ -54,12 +56,13 @@ ios/MapsD3 (Swift Package)   ←  ios/Resources/*.json (экспорт из :cor
 
 | Пакет | Файлы | Ответственность |
 | --- | --- | --- |
-| корень | `MainActivity.kt`, `MapsD3App.kt`, `AppViewModel.kt`, `PreferencesStore.kt` | Вход, каркас, состояние, персистентность |
+| корень | `MapsD3Application.kt`, `MainActivity.kt`, `MapsD3App.kt`, `AppViewModel.kt`, `PreferencesStore.kt` | Регистрация ключа и инициализация MapKit, вход, каркас, состояние, персистентность |
 | `ui/theme` | `Theme.kt`, `ThemePresets.kt`, `ThemePalettes.kt` | `MapsD3Theme`, 6 пресетов, 36 сгенерированных схем |
 | `ui/map` | `CityMap.kt`, `MapStyle.kt`, `MetroMap.kt` | Камера, Canvas-карта города, 4 стиля, Canvas-схема метро |
-| `ui/screens` | `MapScreen.kt`, `NavigatorScreen.kt`, `TransportScreen.kt`, `LiveTransitTab.kt`, `MetroScreen.kt`, `SettingsSheet.kt`, `PlaceSearchSheet.kt` | Четыре вкладки и листы |
+| `ui/screens` | `MapScreen.kt`, `NavigatorScreen.kt`, `TransportScreen.kt`, `LiveTransitTab.kt`, `MetroScreen.kt`, `SettingsSheet.kt`, `PlaceSearchSheet.kt` | Четыре вкладки и листы; `MapScreen`/`NavigatorScreen` — обёртки, выбирающие онлайн- или офлайн-экран |
+| `ui/yandex` | `YandexConfig.kt`, `YandexMap.kt`, `YandexSearch.kt`, `YandexRouting.kt`, `YandexLocation.kt`, `OnlineMapScreen.kt`, `OnlineNavigatorScreen.kt`, `OnlineSearchSheet.kt` | Онлайн-слой Yandex MapKit: конфиг и модели, Compose-обёртка карты и контроллер, поиск, маршрутизация, геолокация, экраны (см. раздел 12) |
 | `ui/components` | `MapsD3Components.kt`, `UiHelpers.kt` | `BrandMark`, `ScreenHeader`, `RouteBadge`, `ModeChip`, `LiveDot`, `InfoPill`, `RatingPill`, `ExpressiveCard`, `LabelValue`, `SectionHeader`; иконки, `pluralRu`, `onColor()` |
-| `ui/preview` | `PreviewGallery.kt` | 12 `@Preview` для Android Studio / CLI |
+| `ui/preview` | `PreviewGallery.kt` | 15 `@Preview` для Android Studio / CLI (12 офлайн + 3 онлайн с заглушкой карты) |
 
 ---
 
@@ -119,9 +122,12 @@ flowchart LR
     EXP --> JSON
 ```
 
+Схема выше показывает офлайн-ядро и общие экраны; онлайн-слой (`ui/yandex` → Yandex MapKit) подключается к вкладкам «Карта» и «Маршрут» через обёртки `MapScreen`/`NavigatorScreen` и подробно разобран в разделе 12.
+
 Ключевые потоки:
 
-- **Настройки.** `SettingsSheet` вызывает методы `AppViewModel` (`updateTheme`, `updateThemeMode`, `updateContrast`, `updateDynamicColor`, `updateMapStyle`, `updateTraffic`, `updateStops`, `resetAppearance`). ViewModel обновляет `mutableStateOf`-поле и сразу пишет в `PreferencesStore`. `MapsD3Theme` читает `themeId`, `darkTheme`, `contrast`, `dynamicColor`.
+- **Онлайн-режим.** `MapScreen`/`NavigatorScreen` при `!LocalInspectionMode && YandexConfig.hasApiKey && vm.onlineMapsEnabled` рисуют `OnlineMapScreen`/`OnlineNavigatorScreen`. Карта и маршруты идут через `YandexMapController` и `YandexRouteController` (MapKit), поиск — через `YandexSearchController`; выбранный на карте пункт передаётся в планировщик через `vm.openOnlineRoute(...)` → `pendingOnlineDestination` → `consumeOnlineDestination()`. При выключенном переключателе или отсутствии ключа — прежние офлайн-экраны.
+- **Настройки.** `SettingsSheet` вызывает методы `AppViewModel` (`updateTheme`, `updateThemeMode`, `updateContrast`, `updateDynamicColor`, `updateMapStyle`, `updateTraffic`, `updateStops`, `updateOnlineMaps`, `resetAppearance`). ViewModel обновляет `mutableStateOf`-поле и сразу пишет в `PreferencesStore`. `MapsD3Theme` читает `themeId`, `darkTheme`, `contrast`, `dynamicColor`.
 - **Избранное.** `toggleFavoritePlace / Stop / Route` обновляют `Set<String>` в ViewModel и `SharedPreferences`; списки и карточки перечитывают набор при перерисовке.
 - **Живое время.** Экраны (`MapScreen`, `LiveTransitTab`, `StopBoardSheet`, `RouteDetailSheet`, `TransportScreen` в списках) запускают цикл `delay(1000)` и обновляют `nowSeconds`; из него заново вычисляются `LiveTransit.vehiclesAt(...)`, `stopArrivals(...)` или `vehiclesForRoute(...)`. В `TransportScreen` списки обновляются раз в 5 секунд, пока открыта не вкладка «Онлайн».
 - **Кросс-экранные переходы.** Экран-источник вызывает метод `vm.openRouteTo / requestMapFocus / openTransitStop / openLiveVehicle / openLiveRoute`, который выставляет `pending*` и переключает `selectedTab`. Экран-приёмник в `LaunchedEffect(pending...)` забирает запрос и вызывает `consume*`.
@@ -133,13 +139,18 @@ flowchart LR
 
 ### 4.1. Точка входа
 
+`MapsD3Application` (`app/src/main/java/com/mapsd3/MapsD3Application.kt`, указан в манифесте как `android:name=".MapsD3Application"`):
+
+- в `onCreate()` при `YandexConfig.hasApiKey` вызывает `MapKitFactory.setApiKey(YandexConfig.apiKey)`; без ключа нативный SDK не трогается.
+
 `MainActivity` (`app/src/main/java/com/mapsd3/MainActivity.kt`):
 
 1. `enableEdgeToEdge()` — контент рисуется под системными панелями;
-2. `viewModelFactory { initializer { AppViewModel(SharedPreferencesStore(applicationContext)) } }`;
-3. `setContent { MapsD3App(vm = vm) }`.
+2. при `YandexConfig.hasApiKey` — `MapKitFactory.initialize(this)` до Compose (загружает нативные библиотеки MapKit до первого `MapView`);
+3. `viewModelFactory { initializer { AppViewModel(SharedPreferencesStore(applicationContext)) } }`;
+4. `setContent { MapsD3App(vm = vm) }`.
 
-В манифесте `configChanges` включает `orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|fontScale|smallestScreenSize`, `windowSoftInputMode="adjustResize"`. Разрешений (в том числе геолокации) нет.
+В манифесте `configChanges` включает `orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|fontScale|smallestScreenSize`, `windowSoftInputMode="adjustResize"`. Объявлены разрешения `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` (нужны онлайн-слою; геолокация запрашивается в рантайме только по действию пользователя). Транзитивные зависимости MapKit добавляют в объединённый манифест `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`.
 
 ### 4.2. AppViewModel
 
@@ -154,13 +165,16 @@ flowchart LR
 | `mapStyle` | `MapStyleMode` (`AUTO`, `CITY`, `NIGHT`, `SCHEMA`) | `AUTO` | `map_style` (ordinal) |
 | `trafficOnMap` | `Boolean` | `true` | `traffic_on_map` |
 | `stopsOnMap` | `Boolean` | `true` | `stops_on_map` |
+| `onlineMapsEnabled` | `Boolean` | `true` | `online_maps_enabled` |
 | `favoritePlaces` | `Set<String>` | пусто | `favorite_places` |
 | `favoriteStops` | `Set<String>` | пусто | `favorite_stops` |
 | `favoriteRoutes` | `Set<String>` | пусто | `favorite_routes` |
 
-UI-состояние без персистентности: `selectedTab: AppTab` (по умолчанию `MAP`), `settingsOpen: Boolean`, `navigationActive: Boolean`.
+UI-состояние без персистентности: `selectedTab: AppTab` (по умолчанию `MAP`), `settingsOpen: Boolean`, `navigationActive: Boolean`, `pendingOnlineDestination: OnlineEndpoint?` (пункт назначения с онлайн-карты для онлайн-планировщика; ставится `openOnlineRoute(destination)`, сбрасывается `consumeOnlineDestination()`).
 
-`resetAppearance()` сбрасывает только оформление (тему на `emerald`, режим `SYSTEM`, контраст `STANDARD`, `dynamicColor = false`, стиль карты `AUTO`) и не трогает избранное, пробки и транспорт на карте.
+`onlineMapsEnabled` включается/выключается через `updateOnlineMaps(enabled)`; итоговое решение «онлайн или офлайн» принимают обёртки экранов с учётом `YandexConfig.hasApiKey` (см. раздел 12.2).
+
+`resetAppearance()` сбрасывает только оформление (тему на `emerald`, режим `SYSTEM`, контраст `STANDARD`, `dynamicColor = false`, стиль карты `AUTO`) и не трогает избранное, пробки, транспорт на карте и `onlineMapsEnabled`.
 
 `PreferencesStore` (`PreferencesStore.kt`) — маленький интерфейс из 8 методов (`getString/putString`, `getBoolean/putBoolean`, `getInt/putInt`, `getStringSet/putStringSet`). Реализации:
 
@@ -195,6 +209,7 @@ UI-состояние без персистентности: `selectedTab: AppTa
 | `pendingStopId: String?` | `openTransitStop(stopId)` → `selectedTab = TRANSIT` | Кнопка «Расписание» в `StopPreviewCard` на карте | `TransportScreen`: сбрасывает поиск/фильтр, открывает вкладку «Остановки» и `StopBoardSheet(stopId)`, вызывает `consumeStop()` |
 | `pendingLiveVehicleId: String?` | `openLiveVehicle(vehicleId)` → `selectedTab = TRANSIT` | `VehiclePreviewCard` на карте (кнопка «Отслеживать») | `TransportScreen`: переключает на вкладку «Онлайн», передаёт `targetVehicleId` в `LiveTransitTab`; тот выбирает машину, включает слежение и наводит камеру, вызывает `onTargetConsumed()` → `consumeLiveVehicle()` |
 | `pendingLiveRouteId: String?` | `openLiveRoute(routeId)` → `selectedTab = TRANSIT` | `RouteDetailSheet` (кнопка слежения за маршрутом) | `TransportScreen` → `LiveTransitTab`: выбирает первую машину маршрута, включает слежение, вызывает `consumeLiveRoute()` |
+| `pendingOnlineDestination: OnlineEndpoint?` | `openOnlineRoute(destination)` → `selectedTab = ROUTE` | Карточка места («Маршрут») и карточка города («Маршрут сюда») на `OnlineMapScreen` | `OnlineNavigatorScreen`: в `LaunchedEffect(vm.pendingOnlineDestination)` ставит пункт в «Куда», вызывает `consumeOnlineDestination()` |
 
 В `MapScreen` запрос `pendingMapFocus` обрабатывается по `focus?.token`: новый запрос с тем же токеном не перезапустит эффект, а новый `token` (миллисекунды) — перезапустит.
 
@@ -209,6 +224,10 @@ UI-состояние без персистентности: `selectedTab: AppTa
 | `LiveTransitTab` | `selectedVehicleId`, `followVehicle`; камера `MapCameraState(1.72f)`, `nowSeconds` |
 | `MetroScreen` | `activeLineId`, `selectedStationId` (могут прийти из превью), `searchOpen`, `lineSheetId`; камера `MapCameraState(1.28f)` |
 | `SettingsSheet` | состояние берёт из `vm`; лист `ModalBottomSheet` |
+| `OnlineMapScreen` | `searchOpen`, `selectedPlace`, `selectedCity`, `showTraffic` (стартует из `vm.trafficOnMap`), `pendingLocationFocus`; камера — `YandexMapController` |
+| `OnlineNavigatorScreen` | `from`, `to` (по умолчанию «Моё местоположение» → Санкт-Петербург, Дворцовая площадь), `modeName` (`DRIVING`), `pickerTarget`, `routes`, `selectedRouteId`, `loading`, `error`, `retryNonce`, `activeRoute`; `YandexRouteController`, `YandexMapController` |
+| `OnlineNavigationActiveView` | `progress` (+0,0036 каждые 130 мс), `stepIndex`; `YandexMapController` следует за маркером «Я» |
+| `OnlineSearchSheet` | `query`, `results`, `loading`, `error`, `searched`, `searchNonce`; `YandexSearchController` |
 
 В `NavigatorScreen` при `LocalInspectionMode` (режим превью) маршруты считаются синхронно и без задержки; в обычном режиме между сменой точек/режима и результатом показывается `LoadingRoutesCard` с `ContainedLoadingIndicator` и `delay(360)`.
 
@@ -539,6 +558,7 @@ screenToWorld(px, py) = ((px - vp.width/2 - offset.x) / s + 500,
 
 - Jetpack Compose, Material 3 Expressive (`MaterialExpressiveTheme`, `ShortNavigationBar`, `SegmentedButton`, `ModalBottomSheet`, `MaterialShapes`), `SharedPreferences`, `Calendar`, `BackHandler`, `LocalInspectionMode`, `@Preview` — аналогов в SwiftUI либо нет, либо они называются иначе (нужен отдельный SwiftUI-слой).
 - Превью и Android-тесты остаются в `:app`; общими для платформ могут быть только `:core` и JSON-ресурсы.
+- Онлайн-слой (`ui/yandex`, `MapsD3Application`, `MapKitFactory`) пока только Android: Yandex MapKit для iOS — отдельный SDK и отдельная интеграция (см. раздел 12.5 и [`ios-port.md`](ios-port.md)).
 
 ### Рекомендуемое развитие KMP
 
@@ -556,13 +576,73 @@ screenToWorld(px, py) = ((px - vp.width/2 - offset.x) / s + 500,
 - `MapData.routes` кэширует результаты в `routeCache` / `routeIdsByPair` (обычные `MutableMap` без синхронизации) — расчёт идёт с главного потока после `delay(360)`.
 - Метро и карта рисуются на `Canvas` вручную: подписи и hit-testing не используют семантику Compose, поэтому TalkBack «видит» только маркеры-`Layout` и карточки, но не станции метро на схеме.
 - Тёмная палитра карты и цвета пробок частично фиксированы и не пересчитываются под контраст темы; тесты контраста покрывают только роли `ColorScheme`.
+- **Онлайн-слой MapKit не покрыт автотестами и не проверялся на устройстве.** Тесты покрывают только чистые функции и модели (`OnlineHelpersTest`) и состояние (`AppStateTest`); нативный рендерер, поиск, маршрутизация и геолокация требуют ручной проверки. Сетевые вызовы MapKit асинхронны и колбэковые (без корутин), а UI-состояние онлайн-экранов живёт в `remember`, а не в `AppViewModel`.
+- **Демо-транспорт и метро не связаны с онлайном.** Даже с ключом MapKit вкладки «Транспорт» и «Метро» используют локальные `LiveTransit`/`TransitData`/`MetroData`, а не Яндекс.Расписания.
+- **APK с MapKit тяжёлый** (≈ 143 МБ) из-за нативных библиотек `libmaps-mobile.so` для четырёх ABI в universal-APK.
 
 ---
 
 ## 11. Связанные документы
 
 - [`../README.md`](../README.md) — обзор, быстрый старт, команды.
+- [`YANDEX_MAPS.md`](YANDEX_MAPS.md) — ключ MapKit, онлайн-слой, лимиты, troubleshooting, приватность.
 - [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) — цвет, типографика, формы, motion, компоненты, доступность.
 - [`TESTING.md`](TESTING.md) — тесты и ручная проверка.
 - [`ROADMAP.md`](ROADMAP.md) — планы.
+- [`RELEASE.md`](RELEASE.md), [`releases/v1.1.0.md`](releases/v1.1.0.md) — выпуск и release notes.
 - [`ios-port.md`](ios-port.md), [`../ios/README.md`](../ios/README.md) — iOS-заготовка.
+
+---
+
+## 12. Онлайн-слой Yandex MapKit
+
+Появился в 1.1.0. Полное руководство по ключу, лимитам и приватности — в [`YANDEX_MAPS.md`](YANDEX_MAPS.md); здесь — место слоя в архитектуре.
+
+### 12.1. Состав (`ui/yandex`)
+
+| Компонент | Роль |
+| --- | --- |
+| `YandexConfig` | `hasApiKey` / `apiKey` из `BuildConfig.MAPKIT_API_KEY`; модели `GeoPoint`, `YandexPlace`, `GeoBounds`, `RussiaCity`; `russiaCities` (14 городов), `russiaSearchBounds` (41…82 с.ш., 19…180 в.д.), `moscowCenter`. Не зависит от классов MapKit, поэтому пригоден для JVM-тестов. |
+| `YandexMap` + `YandexMapController` | Единственное место, где Compose общается с `MapView`. Владеет камерой (`moveTo`, `zoomBy`, `fitBounds`), слоями (`TrafficLayer`, `UserLocationLayer`, ночной режим), маркерами и полилиниями. |
+| `YandexSearchController` | Обёртка над `SearchManager` (ONLINE): один активный `Session`, отмена предыдущего запроса, парсинг `GeoObject` → `YandexPlace`. |
+| `YandexRouteController` | Обёртка над `DrivingRouter` (ONLINE, до 3 вариантов), `MasstransitRouter`, `PedestrianRouter`: один активный режим, отмена старых сессий, токен запроса, парсинг в `OnlineRoute` / `OnlineRouteStep`. |
+| `YandexLocation.kt` | `rememberLocationAccess()` (runtime-разрешение), `YandexLocationHolder.lastPoint`, одиночное обновление через `MapKitFactory.getInstance().createLocationManager()`, `currentLocationEndpoint()`. |
+| `OnlineSearchSheet` | `ModalBottomSheet` поиска по России; переиспользуется картой и планировщиком. |
+| `OnlineMapScreen` | Онлайн-карта: `YandexMap` (с нативным логотипом/копирайтом Яндекса, сдвинутым через `MapLogoPosition`) + верхний оверлей (бренд, пробки, настройки, поиск, города) + правые кнопки + нижние карточки (место с «Открыть в Яндекс Картах», город, подсказка). |
+| `OnlineNavigatorScreen` | Онлайн-планировщик: точки, режимы, автопостроение, карточки вариантов, `YandexMap` с маршрутом, шаги, `OnlineNavigationActiveView`. |
+
+### 12.2. Переключение online / offline и fallback
+
+```kotlin
+// MapScreen.kt и NavigatorScreen.kt
+val useOnline = !LocalInspectionMode.current && YandexConfig.hasApiKey && vm.onlineMapsEnabled
+if (useOnline) OnlineMapScreen(...) else OfflineMapScreen(...)       // или OnlineNavigatorScreen / OfflineNavigatorScreen
+```
+
+- **Ключ.** `MAPKIT_API_KEY` из `local.properties` или окружения → `BuildConfig.MAPKIT_API_KEY` (на этапе компиляции). Нет ключа — `hasApiKey == false`, нативный SDK не инициализируется, всегда офлайн.
+- **Пользовательский переключатель.** `vm.onlineMapsEnabled` (`online_maps_enabled`, по умолчанию `true`) из раздела «Онлайн-карты» в `SettingsSheet`; при отсутствии ключа переключатель неактивен. Выключение мгновенно возвращает офлайн-экраны без перезапуска.
+- **`LocalInspectionMode`.** В `@Preview` (layoutlib) обёртки принудительно выбирают офлайн-экраны: нативный рендерер MapKit в layoutlib не работает. Три отдельных превью (`PreviewOnlineMap`, `PreviewOnlineNavigator`, `PreviewOnlineSearch`) вызывают онлайн-экраны напрямую; `YandexMap` при `LocalInspectionMode` подменяет `MapView` заглушкой «Yandex MapKit · онлайн-карта», а Compose-оверлеи остаются настоящими. Скриншоты `online-*.png` — именно такие превью.
+- **Ошибки сети и сервиса.** Онлайн-экраны не откатываются на офлайн автоматически: ошибки поиска/маршрутизации показываются в UI сообщениями с кнопкой «Повторить» (маршруты) или состоянием ошибки (поиск). Офлайн-режим остаётся доступен через переключатель в настройках.
+
+### 12.3. Потоки данных
+
+1. **Карта.** `OnlineMapScreen` → `YandexMap` → `YandexMapController.submitObjects(markers, polylines)`. `YandexMap` следит за `controller.isReady`, `markers`, `polylines`, `nightMode` через `LaunchedEffect`; вызовы камеры до готовности `MapView` буферизуются (`pendingCamera`, `pendingBounds`, `pendingObjects`).
+2. **Поиск.** `OnlineSearchSheet` (debounce 600 мс при длине ≥ 3, ручной запуск с 2 символов) → `YandexSearchController.search` → `SearchManager.submit` с bbox России, `GEO | BIZ`, 20 результатов → `List<YandexPlace>` → карточка/маркер или `OnlineEndpoint` для планировщика.
+3. **Маршрут.** `OnlineNavigatorScreen` → `LaunchedEffect(from.point, to?.point, modeName, retryNonce)` → `YandexRouteController.buildRoutes` → `OnlineRoute` → `selectedRoute` → `YandexMap` (полилинии, маркеры А/Б, `fitBounds(boundsOf(route.points))`).
+4. **Маршрут из карты.** `OnlinePlaceCard`/`OnlineCityCard` → `vm.openOnlineRoute(OnlineEndpoint)` → `pendingOnlineDestination` + `selectedTab = ROUTE` → `OnlineNavigatorScreen` забирает пункт в «Куда» и вызывает `consumeOnlineDestination()`.
+5. **Активная навигация.** `OnlineNavigationActiveView` получает выбранный `OnlineRoute`, двигает маркер «Я» через `geoPointAlong(route.points, progress)` (интерполяция по накопленной длине сегментов с весом `cos(средней широты)`), камеру двигает по «сглаженной» точке `bucket/24 + 0.02`, шаги выбирает как `(progress * steps.size)`.
+
+### 12.4. Жизненный цикл, слушатели и кэш
+
+- **Lifecycle.** `YandexMap` в `DisposableEffect` слушает `LifecycleOwner`: `ON_START` → `MapKitFactory.getInstance().onStart()` + `mapView.onStart()` (однократно на цикл), `ON_STOP` → `mapView.onStop()` + `MapKitFactory.getInstance().onStop()`; `onDispose` → снятие наблюдателя, остановка при необходимости, `controller.detach()`, `mapView.destroy()`.
+- **Слушатели.** MapKit требует `WeakReference` для `InputListener`, `CameraListener`, `MapObjectTapListener`, поэтому `YandexMapController` хранит сильные ссылки (`inputListener`, `cameraListener`, `objectTapListeners`), а `YandexSearchController`/`YandexRouteController` держат `Session`, listener'ы и токен запроса, чтобы колбэки не были собраны GC и устаревшие ответы игнорировались.
+- **Иконки маркеров.** `YandexIconFactory` рисует битмапы на `Canvas` (стили `PLACE`, `SELECTED_PLACE`, `START`, `END`, `VEHICLE`, `STOP`, `CITY`) и кэширует `ImageProvider` по ключу `(стиль, подпись, tint)`.
+- **`fitBounds`.** Зум считается по широте (Меркатор) и долготе для области за вычетом отступов под оверлеи, центр сдвигается к видимой части; ограничение зума 2…17.
+- **R8.** Consumer-правила MapKit (`-keep class com.yandex.mapkit.**`, `com.yandex.runtime.**`, `DetectedActivity`) подмешиваются из AAR; собственных keep-правил в `app/proguard-rules.pro` нет.
+
+### 12.5. Чего в онлайн-слое нет
+
+- Нет собственного backend, кэша ответов, офлайн-тайлов и сохранения маршрутов.
+- Нет GPS-навигации в реальном времени: `OnlineNavigationActiveView` — симуляция по геометрии маршрута; `YandexLocationHolder` даёт только последнюю одиночную точку для «Где я» и «Моё местоположение».
+- Нет Яндекс.Расписаний: табло, live-транспорт и метро остаются демо.
+- Нет переноса на iOS: `ui/yandex` использует Android-обёртки MapKit и в `ios/` не портирован.

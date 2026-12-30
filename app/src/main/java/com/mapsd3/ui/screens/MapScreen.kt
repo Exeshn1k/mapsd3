@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapsd3.AppViewModel
 import com.mapsd3.MapFocusRequest
+import com.mapsd3.ui.yandex.YandexConfig
 import com.mapsd3.data.LiveTransit
 import com.mapsd3.data.MapData
 import com.mapsd3.data.TransitData
@@ -110,8 +111,27 @@ private val featuredPlaceIds = setOf(
     "gorky-park",
 )
 
+/**
+ * Entry point of the Map tab. With a configured Yandex MapKit key the real online map of Russia is shown;
+ * otherwise (and in @Preview) the offline Canvas map remains available.
+ */
 @Composable
 fun MapScreen(
+    vm: AppViewModel,
+    darkTheme: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
+    val useOnline = !inspection && YandexConfig.hasApiKey && vm.onlineMapsEnabled
+    if (useOnline) {
+        com.mapsd3.ui.yandex.OnlineMapScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+    } else {
+        OfflineMapScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+    }
+}
+
+@Composable
+private fun OfflineMapScreen(
     vm: AppViewModel,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,

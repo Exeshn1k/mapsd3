@@ -24,27 +24,28 @@
 
 ## О приложении
 
-**mapsd3** — Android-приложение для карт, маршрутов и общественного транспорта России. Картографический слой переведён на **OSS-стек**: рендерер **MapLibre Native**, тайлы и стиль **OpenStreetMap** (MapTiler при наличии ключа), геокодер **Photon** с fallback на **Nominatim**, маршруты **Valhalla** с fallback на **OSRM**, общественный транспорт **OTP2** с деградацией до **GTFS-расписания**. Yandex MapKit остаётся опциональным legacy-fallback (`GEO_PROVIDER=yandex`). Транспорт и метро используют реальные открытые API, а не локальные симуляции. Оформление — **Material 3 Expressive**: динамические темы, контраст, формы, motion и выразительная типографика.
+**mapsd3** — Android-приложение для карт, маршрутов и общественного транспорта России. Картографический слой переведён на **OSS-стек**: рендерер **MapLibre Native**, тайлы и стиль **OpenStreetMap** (MapTiler при наличии ключа), геокодер **Photon** с fallback на **Nominatim**, маршруты **Valhalla** с fallback на **OSRM**, общественный транспорт **OTP2** с деградацией до **GTFS-расписания**. Yandex MapKit остаётся опциональным legacy-fallback (`GEO_PROVIDER=yandex`). Активная навигация следует за реальной геолокацией устройства, а на карте интерактивны остановки, маршруты и метро. Оформление — **Material 3 Expressive**: динамические темы, контраст, формы, motion и выразительная типографика.
 
-> **Текущая тестовая сборка — [`v1.3.0`](https://github.com/Exeshn1k/mapsd3/releases/tag/v1.3.0)** (`versionCode 4`): миграция карт на OSS (MapLibre + OSM + Photon/Nominatim + Valhalla/OSRM + OTP/GTFS), схема метро по городу и читаемость, BFF `geo-bff/`. APK и AAB приложены к релизу. Ключи в репозиторий не входят: для OSS-режима достаточно работать без ключей на публичных demo-сервисах; для продакшена рекомендуется `MAPTILER_API_KEY` (единственный выбранный ключ) и/или собственный `GEO_BFF_URL`.
+> **Текущая тестовая сборка — [`v1.4.0`](https://github.com/Exeshn1k/mapsd3/releases/tag/v1.4.0)** (`versionCode 5`): исправлена кнопка компаса и атрибуция OSM, навигатор идёт по реальной геолокации (без ускоренной симуляции), схема метро перерисована в стиле классической светлой схемы, вкладка «Транспорт» убрана, а на карте появились остановки с маршрутами, путь со всеми остановками и подсветка ветки метро по нажатию на станцию. APK и AAB приложены к релизу. Ключи в репозиторий не входят: для OSS-режима достаточно работать без ключей на публичных demo-сервисах; для продакшена рекомендуется `MAPTILER_API_KEY` (единственный выбранный ключ) и/или собственный `GEO_BFF_URL`.
 
 ## Возможности
 
 ### Карты и маршруты — OSS-стек (MapLibre)
-- **MapLibre Native Android 13.9.0** — интерактивная карта на тайлах OpenStreetMap: перетаскивание, pinch-zoom, поворот, наклон, двойной тап; маркеры, полилинии, камера, lifecycle, заглушка в `@Preview`. Стиль: локальный OSM raster (с атрибуцией `© OpenStreetMap contributors`) или MapTiler при `MAPTILER_API_KEY`.
+- **MapLibre Native Android 13.9.0** — интерактивная карта на тайлах OpenStreetMap: перетаскивание, pinch-zoom, поворот, наклон, двойной тап; маркеры, полилинии, камера, lifecycle, заглушка в `@Preview`. Стиль: локальный OSM raster или MapTiler при `MAPTILER_API_KEY`. Встроенные компас/логотип MapLibre отключены (они перекрывали системный статус-бар); в приложении — собственная кнопка **компаса** в безопасной зоне (сбрасывает курс на север и наклон в 0) и обязательная плашка **© OpenStreetMap contributors**.
 - **Поиск и геокодер** — `Photon` (primary) с автоматическим fallback на `Nominatim` при сетевой ошибке/недоступности; поиск по России, карточка места с координатами, ссылка на OpenStreetMap, переход к маршруту. Результаты кэшируются (память + диск, TTL 24 ч).
-- **Маршруты** — `Valhalla` (primary) с fallback на `OSRM` (авто — `router.project-osrm.org`, пешком/велосипед — `routing.openstreetmap.de`), полилинии и шаги; кэш 60 мин; активная навигация по геометрии маршрута на MapLibre. Общественный транспорт — `OTP2` (если задан `GEO_OTP_URL`), иначе честная деградация до GTFS/расписания.
+- **Маршруты** — `Valhalla` (primary) с fallback на `OSRM` (авто — `router.project-osrm.org`, пешком/велосипед — `routing.openstreetmap.de`), полилинии и шаги; кэш 60 мин. **Активная навигация** подписана на реальные GPS/сетевые обновления (`LocationManager`): позиция «Я», оставшееся время/расстояние и текущий шаг пересчитываются по привязке к линии маршрута (`RouteTracker`), без таймера и ускоренной симуляции. Без разрешения/сигнала показывается честное ожидание, при удалении от линии — «Вы вне маршрута». Общественный транспорт — `OTP2` (если задан `GEO_OTP_URL`), иначе честная деградация до GTFS/расписания.
 - **BFF** — `geo-bff/server.mjs` (Node без зависимостей): `/healthz`, `/api/geo/search`, `/api/geo/reverse`, `/api/geo/route`, `/api/geo/transit`, `/api/geo/style`.
 - **Пробки в OSS-режиме отключены:** бесплатного открытого потока нет, ключ под трафик не выбран — приложение не показывает выдуманные баллы.
 - **Yandex MapKit** остаётся опциональным fallback при `GEO_PROVIDER=yandex` и наличии ключа; по умолчанию не используется. Чистый экран карты: убрана всплывающая карточка-подсказка над нижним меню.
 - Подробности, контракты и матрица деградации — [`docs/GEO_OSS_MIGRATION.md`](docs/GEO_OSS_MIGRATION.md).
 
-### Транспорт и метро — реальные данные
-- **Санкт-Петербург, LIVE-карта** — координаты автобусов, трамваев и троллейбусов с официального портала [transport.orgp.spb.ru](https://transport.orgp.spb.ru/) каждые 15 секунд: маркеры на интерактивной карте, список машин, фильтры по виду транспорта, бортовые номера и направления. Справочник маршрутов, остановки, геометрия и ближайшие рейсы по расписанию — оттуда же.
-- **Москва, наземный транспорт** — поиск маршрутов, остановки, полилинии и **онлайн-прогноз прибытия** с публичного API «Московского транспорта» (`api.moscowapp.mos.ru/v8.2`). Прогноз на остановке обновляется каждые 20 секунд.
-- **Метро Москвы** — официальная схема MosMetro: **22 линии** (включая МЦК и МЦД-1…4), **448 записей станций**, реальные координаты, цвета и пересадки. В карточке станции — **ближайшие поезда в реальном времени** (`prodapp.mosmetro.ru`): направление, время до прибытия, число вагонов и загрузка, обновление каждые 20 секунд.
-- **Метро по городу и читаемость** — город в шапке, ручной выбор и автоопределение по координатам (bbox Москвы; вне bbox — честное «схема для города не подключена», без выдуманных схем). Зум-слои подписей (обзор/средний/детальный), halo вокруг подписей, collision avoidance, контрастные линии с подложкой на светлой и тёмной темах, хаб-маркеры и одна подпись на пересадочный узел, читаемые бейджи кодов линий (`8А`, `D1`, `D4А`). Подробности — [`docs/METRO_UX.md`](docs/METRO_UX.md).
-- **Без выдуманных данных** — локальная симуляция `LiveTransit` и демо-табло удалены. Без сети показываются ошибка/последние полученные данные, а не сгенерированные координаты. Подробности и endpoints — в [`docs/TRANSPORT_DATA.md`](docs/TRANSPORT_DATA.md).
+### Транспорт и метро на карте
+- **Вкладка «Транспорт» убрана:** нижняя навигация — «Карта», «Маршрут», «Метро». Транспортные данные доступны прямо на карте.
+- **Остановки и маршруты:** на карте Москвы отображаются остановки наземного транспорта (29 остановок, 11 маршрутов в локальном наборе). Нажатие на остановку открывает список маршрутов, которые на ней останавливаются; выбор маршрута показывает **путь со всеми остановками** — полилинию на карте, пронумерованные остановки и полный список в шторке (с возвратом к списку маршрутов).
+- **Метро на карте:** при нажатии на станцию метро подсвечивается **вся ветка** (толстая цветная линия с белой обводкой), остальные линии приглушаются, карта охватывает ветку целиком; для пересадочного узла можно переключить ветку в карточке. Линии метро рисуются по реальным координатам станций MosMetro.
+- **Метро Москвы** — официальная схема MosMetro: **22 линии** (включая МЦК и МЦД-1…4), **448 записей станций**, реальные координаты и пересадки. В карточке станции — **ближайшие поезда в реальном времени** (`prodapp.mosmetro.ru`): направление, время до прибытия, число вагонов и загрузка, обновление каждые 20 секунд.
+- **Схема метро в стиле классической схемы (как у Яндекс Метро):** светлое «бумажное» полотно без тёмной сетки, толстые цветные линии с белой подложкой, станции — белые кружки с цветным кольцом, пересадочные узлы — белые хабы с сегментным кольцом, тёмные подписи с белым halo (на обзоре — пересадки и столько обычных станций, сколько помещается по collision avoidance, при увеличении — все). Город в шапке, ручной выбор и автоопределение по координатам (системный `LocationManager`; вне bbox Москвы — честное «схема для города не подключена»). Зум-слои, контрастные бейджи кодов линий (`8А`, `D1`, `D4А`). Подробности — [`docs/METRO_UX.md`](docs/METRO_UX.md).
+- **Без выдуманных данных** — локальная симуляция `LiveTransit` и демо-табло удалены. Ошибки внешних API показываются как ошибка/последние данные, без сгенерированных координат и рейсов. API транспорта СПб/Москвы остаются в `transport/` и покрыты тестами. Подробности и endpoints — в [`docs/TRANSPORT_DATA.md`](docs/TRANSPORT_DATA.md).
 
 ### Оформление и Material 3 Expressive
 - **6 фирменных тем** (Изумруд, Лаванда, Закат, Океан, Мята, Ягода) + **системная тема** на основе акцентного цвета Android / Material You (Android 12+); светлая, тёмная и системная тема; 3 уровня контраста.
@@ -60,13 +61,13 @@
 
 Все изображения ниже — рендеры `@Preview` через `android preview render` (PNG 1080 × 2400), **не снимки с устройства**. В превью онлайн-экранов нативный рендерер MapKit заменён заглушкой «Yandex MapKit · онлайн-карта»; на устройстве карта настоящая.
 
-| OSS-карта · MapLibre | OSS-маршрут · MapLibre | Метро MosMetro |
+| OSS-карта · MapLibre | OSS-маршрут · MapLibre | Метро MosMetro (подсветка линии) |
 | --- | --- | --- |
 | ![OSS-карта](docs/screenshots/oss-map.png) | ![OSS-маршрут](docs/screenshots/oss-route.png) | ![Метро](docs/screenshots/metro-line.png) |
 
-| Транспорт СПб · LIVE | OSS-поиск по России | Выбор темы |
+| Метро · вся схема | OSS-поиск по России | Выбор темы |
 | --- | --- | --- |
-| ![Транспорт Санкт-Петербурга](docs/screenshots/transport.png) | ![Поиск по OpenStreetMap](docs/screenshots/oss-search.png) | ![Оформление и выбор темы](docs/screenshots/settings.png) |
+| ![Метро](docs/screenshots/metro.png) | ![Поиск по OpenStreetMap](docs/screenshots/oss-search.png) | ![Оформление и выбор темы](docs/screenshots/settings.png) |
 
 | Онлайн-карта Яндекса (legacy) | Онлайн-маршрут Яндекса (legacy) | Офлайн-карта |
 | --- | --- | --- |
@@ -74,16 +75,16 @@
 
 ## Установка
 
-1. Скачайте `mapsd3-1.3.0.apk` со страницы [**Releases → v1.3.0**](https://github.com/Exeshn1k/mapsd3/releases/tag/v1.3.0).
+1. Скачайте `mapsd3-1.4.0.apk` со страницы [**Releases → v1.4.0**](https://github.com/Exeshn1k/mapsd3/releases/tag/v1.4.0).
 2. Установите на Android 8.0+ (разрешите установку из неизвестных источников). Если ранее была установлена версия со старой иконкой, **удалите её перед установкой** — лаунчер Android кэширует иконки.
 3. Или через ADB:
 
 ```powershell
-adb install -r mapsd3-1.3.0.apk
+adb install -r mapsd3-1.4.0.apk
 adb shell am start -n com.mapsd3/.MainActivity
 ```
 
-APK подписан release-ключом (APK Signature Scheme v2 + v3), `applicationId = com.mapsd3`, `versionCode = 4`, `versionName = 1.3.0`. Universal APK содержит библиотеки MapLibre и Yandex MapKit (legacy fallback) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`; для Google Play приложен AAB. SHA-256 и размеры — в [`docs/releases/v1.3.0.md`](docs/releases/v1.3.0.md) и в ассетах релиза.
+APK подписан release-ключом (APK Signature Scheme v2 + v3), `applicationId = com.mapsd3`, `versionCode = 5`, `versionName = 1.4.0`. Universal APK содержит библиотеки MapLibre и Yandex MapKit (legacy fallback) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`; для Google Play приложен AAB. SHA-256 и размеры — в [`docs/releases/v1.4.0.md`](docs/releases/v1.4.0.md) и в ассетах релиза.
 
 ## Источники данных
 
@@ -93,9 +94,9 @@ APK подписан release-ключом (APK Signature Scheme v2 + v3), `appli
 | Геокодер | **Photon** (`photon.komoot.io` primary) → **Nominatim** (`nominatim.openstreetmap.org` fallback) | Публичные demo/self-hosted; ключ не нужен |
 | Автомаршруты | **Valhalla** (`valhalla1.openstreetmap.de` primary) → **OSRM** (router.project-osrm.org / routing.openstreetmap.de) | Fallback помечается `degraded`; продакшен — BFF/self-hosted |
 | Общественный транспорт (планирование) | **OTP2** (`GEO_OTP_URL`) → **GTFS**-расписание | Публичного OTP по умолчанию нет; без URL — честная деградация |
-| Транспорт Санкт-Петербурга (LIVE) | [`transport.orgp.spb.ru`](https://transport.orgp.spb.ru/) | Официальный портал, без ключа |
-| Наземный транспорт Москвы | [`api.moscowapp.mos.ru/v8.2`](https://api.moscowapp.mos.ru/v8.2) | Маршруты, остановки, онлайн-прогноз прибытия |
-| Метро Москвы: схема и поезда | [`prodapp.mosmetro.ru`](https://prodapp.mosmetro.ru/) | 22 линии, 448 записей станций, LIVE-поезда у станции |
+| Остановки и маршруты на карте Москвы | Локальный набор `TransitData` (29 остановок, 11 маршрутов) | Отображается при приближении; клик по остановке → маршруты → путь со всеми остановками |
+| Метро на карте и LIVE-поезда | [`prodapp.mosmetro.ru`](https://prodapp.mosmetro.ru/) | 22 линии, 448 станций с координатами; клик по станции подсвечивает ветку |
+| Транспорт Санкт-Петербурга и Москвы | [`transport.orgp.spb.ru`](https://transport.orgp.spb.ru/), [`api.moscowapp.mos.ru/v8.2`](https://api.moscowapp.mos.ru/v8.2) | API остаются в коде и покрыты тестами; вкладка «Транспорт» убрана из навигации |
 | Yandex MapKit (legacy fallback) | `com.yandex.android:maps.mobile:4.45.0-full` | Только при `GEO_PROVIDER=yandex` и ключе `MAPKIT_API_KEY` |
 
 Подробное описание endpoints, TLS-исключений и ограничений — [`docs/GEO_OSS_MIGRATION.md`](docs/GEO_OSS_MIGRATION.md), [`docs/TRANSPORT_DATA.md`](docs/TRANSPORT_DATA.md), [`docs/METRO_UX.md`](docs/METRO_UX.md).
@@ -115,7 +116,7 @@ sdk.dir=D\:\\Android\\Sdk
 ```
 
 ```powershell
-# unit-тесты (78 тестов: core + app)
+# unit-тесты (83 теста: core + app)
 .\gradlew.bat :core:test :app:testDebugUnitTest --no-daemon
 
 # debug APK
@@ -138,14 +139,15 @@ md3_maps/
 │   └── src/main/java/com/mapsd3/
 │       ├── geo/                        # OSS-слой: GeoConfig, DirectOssBackend/BffBackend, GeoRepository,
 │       │                               #   GeoParsers (Photon/Nominatim/Valhalla/OSRM/OTP), GeoCache, GtfsSchedule
+│       ├── navigation/                 # RouteTracker: привязка реальной геолокации к маршруту (прогресс/шаг/вне маршрута)
 │       ├── metro/                      # MetroCityRegistry/Resolver, политика читаемости, хабы, бейджи
 │       ├── transport/                  # Реальные API: SpbOrgpApi, MoscowAppApi, MosMetroApi, HttpJson
-│       ├── ui/oss/                     # MapLibre: OssMap/OssMapController, GeoRepositoryProvider
-│       ├── ui/screens/                 # Map, Navigator, OssMapScreen, OssNavigatorScreen, Transport, Metro, Settings
+│       ├── ui/oss/                     # MapLibre: OssMap/OssMapController, CompassMapButton, OssAttributionPill
+│       ├── ui/screens/                 # Map, Navigator, OssMapScreen, OssNavigatorScreen, TransitMapUi, Metro, Settings
 │       ├── ui/yandex/                  # Yandex MapKit (legacy fallback, GEO_PROVIDER=yandex)
-│       ├── ui/map/                     # CityMap, MetroMap (zoom-слои/halo/пересадки), MapStyle
+│       ├── ui/map/                     # CityMap, MetroMap (классическая светлая схема, zoom-слои/пересадки), MapStyle
 │       ├── ui/theme/                   # 6 тем × 3 контраста × 2 режима + Material You
-│       └── ui/preview/                 # 16 @Preview-экранов
+│       └── ui/preview/                 # 13 @Preview-экранов
 ├── core/                               # Kotlin/JVM: MapData, MetroData (генерируется из MosMetro schema), TransitData
 ├── geo-bff/                            # Reference BFF (Node, без зависимостей): Photon/Nominatim, Valhalla/OSRM, OTP2, style
 ├── store/                              # Иконка 512×512 и cover 16:9 для магазина приложений
@@ -157,10 +159,13 @@ md3_maps/
 
 ## Тесты и проверки
 
-- **78 JVM-тестов**: `:core` — 5 (`CoreDataTest`), `:app` — 73 (`AppStateTest` 8, `GeoLayerTest` 10, `MetroUxTest` 14, `TransportApiTest` 8, `OnlineHelpersTest` 33).
+- **83 JVM-теста**: `:core` — 5 (`CoreDataTest`), `:app` — 78 (`AppStateTest` 8, `GeoLayerTest` 10, `MetroUxTest` 14, `RouteTrackerTest` 6, `TransitMapTest` 4, `TransportApiTest` 8, `OnlineHelpersTest` 33).
+- `RouteTrackerTest` проверяет привязку реальной точки к маршруту: прогресс по расстоянию, оставшуюся геометрию, состояние «вне маршрута», прибытие и шаги по дистанциям (без таймера).
+- `TransitMapTest` проверяет координаты остановок на карте, полноту маршрутов/остановок, подписи видов транспорта и реальные координаты всех 448 станций метро.
 - `GeoLayerTest` проверяет OSS-конфиг и стиль, парсеры Photon/Nominatim/Valhalla/OSRM/OTP2/BFF, polyline, TTL/disk-кэш, fallback GeoRepository, GTFS-выборку и codec.
 - `MetroUxTest` проверяет автоопределение города, зум-политику, бейджи, контраст 22 линий, пересадочные хабы и hit-test.
 - `TransportApiTest` проверяет парсеры ORGP, Московского транспорта и MosMetro на реальных форматах ответов.
+- `AppStateTest` проверяет темы, настройки, back-stack и отсутствие вкладки «Транспорт» (3 вкладки: Карта, Маршрут, Метро).
 - `geo-bff/server.mjs` проверен `node --check` и локальным запуском: `/healthz` 200, `/api/geo/search` 200 (Nominatim fallback), `/api/geo/route` 200 (OSRM fallback), `/api/geo/transit` 503 без OTP.
 - CI (`.github/workflows/android.yml`) на каждый push запускает iOS-проверку, тесты, `assembleDebug` и `assembleRelease` без ключей.
 - В среде разработки не было аппаратной виртуализации, поэтому **OSS-карта/маршруты, онлайн-режим и LIVE-данные не запускались на устройстве/эмуляторе**; проверены сборка, тесты, парсеры, BFF и HTTP-ответы API вне приложения.
@@ -175,7 +180,8 @@ md3_maps/
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Material 3 Expressive, темы, компоненты
 - [docs/TESTING.md](docs/TESTING.md) — тесты, превью, ручной чек-лист
 - [docs/RELEASE.md](docs/RELEASE.md) — подпись, сборка и публикация релизов
-- [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) — release notes тестовой сборки 1.3.0
+- [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) — release notes тестовой сборки 1.4.0
+- [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) — тестовая сборка 1.3.0 (OSS-миграция карт, метро по городу)
 - [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) — тестовая сборка 1.2.0 (транспорт, метро, темы)
 - [store/README.md](store/README.md) — иконка и обложка для магазина
 
@@ -186,7 +192,9 @@ md3_maps/
 - **OTP2:** публичного demo по умолчанию нет; без `GEO_OTP_URL` онлайн-планирование общественного транспорта деградирует до GTFS-расписания или честного сообщения.
 - **Yandex MapKit** не удалён полностью: доступен как legacy-fallback при `GEO_PROVIDER=yandex` и наличии ключа; по умолчанию не используется.
 - **Метро:** подключена только Москва (официальная схема MosMetro); для других городов показывается честное состояние «схема не подключена».
-- LIVE-поезда метро и транспортные API зависят от публичных API операторов; при ошибке показываются ошибка/последние данные/«Повторить».
+- **Навигация:** прогресс, шаги и прибытие считаются только по реальной геолокации устройства (GPS/сеть). Без разрешения или сигнала навигация не стартует и показывает ожидание; в помещении/без GPS позиция может быть неточной.
+- **Транспорт на карте:** локальный набор остановок и маршрутов Москвы (центр города, 29 остановок / 11 маршрутов) работает офлайн; вкладка «Транспорт» с LIVE-лентой СПб/Москвы убрана из навигации, API остаются в коде и тестах.
+- LIVE-поезда метро и внешние API зависят от публичных сервисов операторов; при ошибке показываются ошибка/последние данные/«Повторить».
 - Интерфейс и документация — на русском языке.
 
 ## Лицензия

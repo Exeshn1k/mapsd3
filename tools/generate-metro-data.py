@@ -220,7 +220,9 @@ def main() -> None:
     out.append("    val y: Float,")
     out.append("    val lines: List<String>,")
     out.append("    val isInterchange: Boolean = false,")
-    out.append("    val district: String = \"\"")
+    out.append("    val district: String = \"\",")
+    out.append("    val lat: Double = 0.0,")
+    out.append("    val lon: Double = 0.0")
     out.append(")")
     out.append("")
     out.append("/** Линия метро. Для кольцевых линий [isCircle] = true, станции идут по замкнутому кругу. */")
@@ -297,8 +299,8 @@ def main() -> None:
             station_name = st["name"]["ru"].strip()
             lines_kotlin = ", ".join(kstr(x) for x in node_lines)
             out.append(
-                "                MetroStation(id = %s, apiId = %d, name = %s, x = %.2ff, y = %.2ff, lines = listOf(%s), isInterchange = %s),"
-                % (kstr("%s_%d" % (lid_s, sid)), sid, kstr(station_name), x, y, lines_kotlin, "true" if is_interchange else "false")
+                "                MetroStation(id = %s, apiId = %d, name = %s, x = %.2ff, y = %.2ff, lines = listOf(%s), isInterchange = %s, lat = %.6f, lon = %.6f),"
+                % (kstr("%s_%d" % (lid_s, sid)), sid, kstr(station_name), x, y, lines_kotlin, "true" if is_interchange else "false", st["location"]["lat"], st["location"]["lon"])
             )
             summary_count += 1
         out.append("            ),")

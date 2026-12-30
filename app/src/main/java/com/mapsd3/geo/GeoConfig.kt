@@ -12,7 +12,7 @@ object GeoConfig {
     const val OSM_ATTRIBUTION = "© OpenStreetMap contributors"
     const val DEFAULT_MAP_CENTER_LAT = 55.7539
     const val DEFAULT_MAP_CENTER_LON = 37.6208
-    const val DEFAULT_MAP_ZOOM = 10.5f
+    const val DEFAULT_MAP_ZOOM = 12.0f
 
     val provider: String get() = BuildConfig.GEO_PROVIDER.trim().lowercase().ifBlank { "oss" }
     val useOss: Boolean get() = provider != "yandex"

@@ -31,7 +31,6 @@ import com.mapsd3.ui.screens.MapScreen
 import com.mapsd3.ui.screens.MetroScreen
 import com.mapsd3.ui.screens.NavigatorScreen
 import com.mapsd3.ui.screens.SettingsSheet
-import com.mapsd3.ui.screens.TransportScreen
 import com.mapsd3.ui.theme.MapsD3Theme
 import com.mapsd3.ui.theme.ThemeMode
 
@@ -181,7 +180,6 @@ private fun CurrentScreen(
         when (tab) {
             AppTab.MAP -> MapScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
             AppTab.ROUTE -> NavigatorScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
-            AppTab.TRANSIT -> TransportScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
             AppTab.METRO -> MetroScreen(
                 vm = vm,
                 modifier = modifier,

@@ -315,7 +315,7 @@ fun SettingsSheet(
                 SettingsSwitchRow(
                     icon = Icons.Rounded.DirectionsBus,
                     title = "Транспорт на карте",
-                    subtitle = if (GeoConfig.useOss) "LIVE-транспорт и метро — на вкладках «Транспорт» и «Метро»" else "Живые автобусы, трамваи и электробусы",
+                    subtitle = "Остановки, маршруты и метро на карте: нажмите на остановку или станцию, чтобы увидеть маршруты и ветку",
                     checked = vm.stopsOnMap,
                     onCheckedChange = { vm.updateStops(it) },
                 )

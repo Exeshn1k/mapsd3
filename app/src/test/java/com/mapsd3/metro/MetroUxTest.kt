@@ -85,13 +85,14 @@ class MetroUxTest {
 
     @Test
     fun labels_followZoomTierPolicy() {
-        // OVERVIEW: только выбранная станция, без массовых подписей.
+        // OVERVIEW: приоритетные подписи — выбранная станция, пересадки и активная линия;
+        // остальные станции добавляются вторым проходом по свободному месту.
         assertFalse(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.OVERVIEW, false, false, false))
-        assertFalse(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.OVERVIEW, true, false, false))
-        assertFalse(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.OVERVIEW, true, true, false))
+        assertTrue(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.OVERVIEW, true, false, false))
+        assertTrue(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.OVERVIEW, true, true, false))
         assertTrue(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.OVERVIEW, false, false, true))
 
-        // MID: пересадки, активная линия, выбранная станция.
+        // MID: пересадки, активная линия, выбранная станция — приоритетные; остальные — по месту.
         assertTrue(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.MID, true, false, false))
         assertTrue(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.MID, false, true, false))
         assertTrue(MetroReadabilityPolicy.shouldShowLabel(MetroZoomTier.MID, false, false, true))

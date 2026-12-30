@@ -1,6 +1,7 @@
 package com.mapsd3.ui.screens
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
@@ -11,6 +12,7 @@ import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,13 @@ object OssLocationHolder {
     var lastUpdatedAt by mutableLongStateOf(0L)
         internal set
 }
+
+/** Live device fix used by active navigation. */
+data class OssLiveLocation(
+    val point: GeoLatLon,
+    val accuracyMeters: Float? = null,
+    val updatedAtMillis: Long = 0L,
+)
 
 data class OssLocationAccess(
     val granted: Boolean,
@@ -128,4 +137,66 @@ fun rememberOssLocationAccess(): OssLocationAccess {
         true
     }
     return OssLocationAccess(granted = granted, request = request)
+}
+
+/**
+ * Continuous location updates for real active navigation. It subscribes to GPS/network providers
+ * while [enabled] and permission is granted; without a fix it returns the last known point (if any)
+ * and never invents movement.
+ */
+@SuppressLint("MissingPermission")
+@Composable
+fun rememberOssLiveLocation(enabled: Boolean): OssLiveLocation? {
+    val context = LocalContext.current
+    val inspection = LocalInspectionMode.current
+    var live by remember {
+        mutableStateOf(
+            OssLocationHolder.lastPoint?.let { point ->
+                OssLiveLocation(point, updatedAtMillis = OssLocationHolder.lastUpdatedAt)
+            },
+        )
+    }
+    DisposableEffect(enabled, inspection, context) {
+        if (!enabled || inspection || !context.hasOssLocationPermission()) {
+            return@DisposableEffect onDispose {}
+        }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return@DisposableEffect onDispose {}
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                val point = GeoLatLon(location.latitude, location.longitude)
+                val now = System.currentTimeMillis()
+                OssLocationHolder.lastPoint = point
+                OssLocationHolder.lastUpdatedAt = now
+                live = OssLiveLocation(point, location.accuracy.takeIf { it > 0f }, now)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+        }
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { provider ->
+            runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
+        }
+        val lastKnown = providers
+            .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
+            .maxByOrNull { it.time }
+        if (lastKnown != null && (live == null || lastKnown.time > (live?.updatedAtMillis ?: 0L))) {
+            val point = GeoLatLon(lastKnown.latitude, lastKnown.longitude)
+            val now = System.currentTimeMillis()
+            OssLocationHolder.lastPoint = point
+            OssLocationHolder.lastUpdatedAt = now
+            live = OssLiveLocation(point, lastKnown.accuracy.takeIf { it > 0f }, now)
+        }
+        providers.forEach { provider ->
+            runCatching {
+                manager.requestLocationUpdates(provider, 1_000L, 2f, listener, Looper.getMainLooper())
+            }
+        }
+        onDispose {
+            runCatching { manager.removeUpdates(listener) }
+        }
+    }
+    return live
 }

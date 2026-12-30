@@ -77,6 +77,7 @@ import com.mapsd3.MapFocusRequest
 import com.mapsd3.ui.yandex.YandexConfig
 import com.mapsd3.data.MapData
 import com.mapsd3.data.TransitData
+import com.mapsd3.data.TransitRoute
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.components.LiveDot
@@ -90,6 +91,7 @@ import com.mapsd3.ui.map.CityMap
 import com.mapsd3.ui.map.MapCameraState
 import com.mapsd3.ui.map.MapMarker
 import com.mapsd3.ui.map.MapMarkerKind
+import com.mapsd3.ui.map.MapRouteOverlay
 import com.mapsd3.ui.map.rememberMapRenderStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -144,6 +146,7 @@ private fun OfflineMapScreen(
 
     var selectedPlaceId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedStopId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTransitRouteId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedVehicleId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCategory by rememberSaveable { mutableStateOf<MapData.PlaceCategory?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -151,7 +154,25 @@ private fun OfflineMapScreen(
 
     val selectedPlace = selectedPlaceId?.let { MapData.placeById(it) }
     val selectedStop = selectedStopId?.let { TransitData.stopById(it) }
+    val selectedTransitRoute = selectedTransitRouteId?.let { TransitData.routeById(it) }
     val focus = vm.pendingMapFocus
+    LaunchedEffect(selectedTransitRouteId) {
+        val route = selectedTransitRoute ?: return@LaunchedEffect
+        val stops = route.stops.mapNotNull { TransitData.stopById(it) }
+        if (stops.isNotEmpty()) {
+            scope.launch {
+                camera.focusBounds(
+                    stops.minOf { it.x } - 45f,
+                    stops.minOf { it.y } - 45f,
+                    stops.maxOf { it.x } + 45f,
+                    stops.maxOf { it.y } + 45f,
+                    fillX = 0.86f,
+                    fillY = 0.62f,
+                    verticalBias = -0.1f,
+                )
+            }
+        }
+    }
     LaunchedEffect(focus?.token) {
         if (focus != null) {
             selectedPlaceId = null
@@ -176,7 +197,7 @@ private fun OfflineMapScreen(
     }
 
     val markers = buildList {
-        if (selectedPlace == null) {
+        if (selectedPlace == null && selectedTransitRoute == null) {
             placesToShow.forEach { place ->
                 add(
                     MapMarker(
@@ -202,6 +223,44 @@ private fun OfflineMapScreen(
                 title = "Вы здесь",
             ),
         )
+        if (vm.stopsOnMap) {
+            val route = selectedTransitRoute
+            if (route != null && selectedStop != null) {
+                route.stops.forEachIndexed { index, stopId ->
+                    val stop = TransitData.stopById(stopId) ?: return@forEachIndexed
+                    add(
+                        MapMarker(
+                            id = "route_stop:$index:$stopId",
+                            x = stop.x,
+                            y = stop.y,
+                            kind = MapMarkerKind.STOP,
+                            title = stop.name,
+                            letter = "${index + 1}",
+                            tint = Color(route.color.toInt()),
+                            selected = stopId == selectedStopId,
+                            showLabel = stopId == selectedStopId,
+                        ),
+                    )
+                }
+            } else if (camera.zoom >= 1.95f) {
+                TransitData.stops.forEach { stop ->
+                    val mode = stop.modes.firstOrNull() ?: com.mapsd3.data.TransitMode.BUS
+                    add(
+                        MapMarker(
+                            id = "stop:${stop.id}",
+                            x = stop.x,
+                            y = stop.y,
+                            kind = MapMarkerKind.STOP,
+                            title = stop.name,
+                            letter = transitModeLetter(mode),
+                            tint = Color(transitModeColor(mode).toInt()),
+                            selected = stop.id == selectedStopId,
+                            showLabel = stop.id == selectedStopId,
+                        ),
+                    )
+                }
+            }
+        }
         focusedStation?.let { station ->
             add(
                 MapMarker(
@@ -217,16 +276,28 @@ private fun OfflineMapScreen(
         }
     }
 
+    val routeOverlays = remember(selectedTransitRoute) {
+        val route = selectedTransitRoute
+        if (route == null) emptyList() else {
+            val points = route.stops.mapNotNull { id -> TransitData.stopById(id)?.let { it.x to it.y } }
+            if (points.size < 2) emptyList() else listOf(
+                MapRouteOverlay(points = points, color = Color(route.color.toInt()), primary = true),
+            )
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         CityMap(
             camera = camera,
             style = mapStyle,
             markers = markers,
+            routes = routeOverlays,
             showTraffic = vm.trafficOnMap,
             modifier = Modifier.fillMaxSize(),
             onMapTap = { _, _ ->
                 selectedPlaceId = null
                 selectedStopId = null
+                selectedTransitRouteId = null
                 selectedVehicleId = null
                 focusedStation = null
             },
@@ -235,15 +306,23 @@ private fun OfflineMapScreen(
                     marker.id.startsWith("place:") -> {
                         val id = marker.id.removePrefix("place:")
                         selectedStopId = null
+                        selectedTransitRouteId = null
                         selectedVehicleId = null
                         focusedStation = null
                         selectedPlaceId = if (selectedPlaceId == id) null else id
+                    }
+                    marker.id.startsWith("route_stop:") -> {
+                        val stopId = marker.id.substringAfterLast(':')
+                        if (TransitData.stopById(stopId) != null) {
+                            selectedStopId = stopId
+                        }
                     }
                     marker.id.startsWith("stop:") -> {
                         val id = marker.id.removePrefix("stop:")
                         selectedPlaceId = null
                         selectedVehicleId = null
                         focusedStation = null
+                        selectedTransitRouteId = null
                         selectedStopId = if (selectedStopId == id) null else id
                         if (selectedStopId != null) {
                             TransitData.stopById(id)?.let { stop ->
@@ -404,7 +483,6 @@ private fun OfflineMapScreen(
             AnimatedContent(
                 targetState = when {
                     selectedPlace != null -> "place:${selectedPlace.id}"
-                    selectedStop != null -> "stop:${selectedStop.id}"
                     else -> "nearby"
                 },
                 transitionSpec = {
@@ -420,11 +498,6 @@ private fun OfflineMapScreen(
                         onToggleFavorite = { vm.toggleFavoritePlace(selectedPlace.id) },
                         onRoute = { vm.openRouteTo(selectedPlace.id) },
                         onClose = { selectedPlaceId = null },
-                    )
-                    key.startsWith("stop:") && selectedStop != null -> StopPreviewCard(
-                        stopId = selectedStop.id,
-                        onOpenSchedule = { vm.openTransitStop(selectedStop.id) },
-                        onClose = { selectedStopId = null },
                     )
                     else -> NearbyCard(
                         favorites = vm.favoritePlaces,
@@ -446,6 +519,7 @@ private fun OfflineMapScreen(
                 onSelect = { place ->
                     selectedCategory = null
                     selectedStopId = null
+                    selectedTransitRouteId = null
                     selectedPlaceId = place.id
                     searchOpen = false
                     scope.launch {
@@ -455,6 +529,20 @@ private fun OfflineMapScreen(
                 onDismiss = { searchOpen = false },
             )
         }
+    }
+
+    val stopForSheet = selectedStop
+    if (stopForSheet != null) {
+        TransitStopRoutesSheet(
+            stop = stopForSheet,
+            selectedRouteId = selectedTransitRouteId,
+            onSelectRoute = { route -> selectedTransitRouteId = route.id },
+            onBackToRoutes = { selectedTransitRouteId = null },
+            onDismiss = {
+                selectedStopId = null
+                selectedTransitRouteId = null
+            },
+        )
     }
 }
 

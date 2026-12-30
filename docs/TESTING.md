@@ -1,6 +1,6 @@
 # Тестирование «mapsd3»
 
-> **Актуально для 1.3.0:** 78 JVM-тестов (core 5; app 73: `AppStateTest` 8, `GeoLayerTest` 10, `MetroUxTest` 14, `TransportApiTest` 8, `OnlineHelpersTest` 33), 16 `@Preview`. OSS-слой карт (MapLibre/OSM/Photon/Nominatim/Valhalla/OSRM/OTP/GTFS) и его проверка — в [`GEO_OSS_MIGRATION.md`](GEO_OSS_MIGRATION.md); метро по городу и читаемость — в [`METRO_UX.md`](METRO_UX.md); реальные источники транспорта — в [`TRANSPORT_DATA.md`](TRANSPORT_DATA.md). Часть разделов ниже про демо-live и старые 50 тестов относится к 1.1.0.
+> **Актуально для 1.4.0:** 83 JVM-теста (core 5; app 78: `AppStateTest` 8, `GeoLayerTest` 10, `MetroUxTest` 14, `RouteTrackerTest` 6, `TransitMapTest` 4, `TransportApiTest` 8, `OnlineHelpersTest` 33), 13 `@Preview`. В 1.4.0: навигация по реальной геолокации (`RouteTracker`), собственный компас и атрибуция OSM, классическая светлая схема метро, интерактивные остановки/маршруты/метро на карте, вкладка «Транспорт» убрана. OSS-слой карт — в [`GEO_OSS_MIGRATION.md`](GEO_OSS_MIGRATION.md); метро — в [`METRO_UX.md`](METRO_UX.md); источники транспорта — в [`TRANSPORT_DATA.md`](TRANSPORT_DATA.md). Разделы ниже про старые 50 тестов и демо-live относятся к 1.1.0.
 
 ## 1. Подход
 
@@ -120,8 +120,8 @@
 
 Скриншоты в `docs/screenshots/` (PNG 1080 × 2400, сгенерированы через `android preview render`):
 
-- `map.png`, `map-dark.png`, `route.png`, `transport.png`, `live.png`, `live-dark.png`, `metro.png`, `metro-line.png`, `settings.png`, `stop-board.png`, `route-sheet.png`, `navigation.png` — офлайн-демо-режим (не снимки с устройства);
-- `online-map.png`, `online-route.png`, `online-search.png` — превью онлайн-экранов с **заглушкой карты** «Yandex MapKit · онлайн-карта», а не с реальными тайлами Яндекса.
+- `map.png`, `map-dark.png`, `route.png`, `metro.png`, `metro-line.png`, `settings.png`, `stop-board.png`, `route-sheet.png`, `navigation.png`, `oss-map.png`, `oss-route.png`, `oss-search.png` — офлайн-демо/заглушки (не снимки с устройства); скриншоты удалённой в 1.4.0 вкладки «Транспорт» (`transport.png`, `live.png`, `live-dark.png`) удалены;
+- `online-map.png`, `online-route.png`, `online-search.png` — превью legacy-экранов с **заглушкой карты** «Yandex MapKit · онлайн-карта», а не с реальными тайлами Яндекса.
 
 Запуск:
 

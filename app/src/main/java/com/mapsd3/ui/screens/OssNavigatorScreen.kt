@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DirectionsTransit
 import androidx.compose.material.icons.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
@@ -78,9 +79,12 @@ import com.mapsd3.geo.GeoRepository
 import com.mapsd3.geo.GeoResult
 import com.mapsd3.geo.GeoRoute
 import com.mapsd3.geo.GeoStep
+import com.mapsd3.navigation.RouteTracker
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.map.MapStyleMode
+import com.mapsd3.ui.oss.CompassMapButton
+import com.mapsd3.ui.oss.OssAttributionPill
 import com.mapsd3.ui.oss.OssBounds
 import com.mapsd3.ui.oss.OssMap
 import com.mapsd3.ui.oss.OssMapMarker
@@ -97,6 +101,7 @@ import com.mapsd3.ui.yandex.geoPointAlong
 import com.mapsd3.ui.yandex.moscowCenter
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * OSS route planner: Photon/Nominatim endpoints, Valhalla routes with OSRM fallback,
@@ -241,6 +246,7 @@ fun OssNavigatorScreen(
             from = from,
             to = to ?: from,
             darkTheme = darkTheme,
+            locationAccess = locationAccess,
             onFinish = {
                 activeRoute = null
                 vm.navigationActive = false
@@ -414,12 +420,22 @@ fun OssNavigatorScreen(
                 .padding(top = 230.dp, bottom = 230.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            CompassMapButton(
+                bearingDegrees = controller.cameraBearing,
+                onClick = { controller.resetNorth() },
+            )
             MapRoundButton(Icons.Rounded.Add, "Приблизить") { controller.zoomBy(1f) }
             MapRoundButton(Icons.Rounded.Remove, "Отдалить") { controller.zoomBy(-1f) }
             MapRoundButton(Icons.Rounded.Navigation, "К маршруту") {
                 selectedRoute?.let { route -> OssBounds.of(route.geometry)?.let { controller.fitBounds(it, 64) } }
             }
         }
+
+        OssAttributionPill(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 12.dp, bottom = if (selectedRoute != null) 250.dp else 12.dp),
+        )
 
         Box(
             modifier = Modifier
@@ -457,6 +473,7 @@ fun OssNavigatorScreen(
                         onStart = {
                             vm.navigationActive = true
                             activeRoute = selectedRoute
+                            if (!locationAccess.granted) locationAccess.request()
                         },
                     )
                     else -> OssEmptyRouteCard()
@@ -776,43 +793,70 @@ private fun OssNavigationActiveView(
     from: OssEndpoint,
     to: OssEndpoint,
     darkTheme: Boolean,
+    locationAccess: OssLocationAccess,
     onFinish: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val controller = rememberOssMapController()
-    val density = LocalDensity.current
-    var progress by remember(route.id) { mutableFloatStateOf(0f) }
-    var stepIndex by remember(route.id) { mutableIntStateOf(0) }
+    val liveLocation = rememberOssLiveLocation(enabled = locationAccess.granted)
+    val match = remember(route.id, liveLocation?.point) {
+        liveLocation?.point?.let { point -> RouteTracker.match(route.geometry, point) }
+    }
     val steps = remember(route) {
         route.steps.ifEmpty { listOf(GeoStep("Следуйте по маршруту", route.distanceKm * 1000)) }
     }
+    val arrived = match != null && RouteTracker.isArrived(match)
+    val offRoute = match != null && RouteTracker.isOffRoute(match)
+    // Off-route fixes must not advance the route or show a fake 100% progress at an endpoint.
+    val onRouteMatch = match?.takeIf { !RouteTracker.isOffRoute(it) }
+    val progress = onRouteMatch?.progress ?: 0f
+    val stepIndex = onRouteMatch?.let { RouteTracker.stepIndex(steps, it.progress) } ?: 0
     val step = steps.getOrElse(stepIndex) { steps.last() }
-    val arrived = progress >= 0.999f
     val accent = scheme.primary.toArgb().toLong() and 0xFFFFFFFFL
+    val muted = 0x668A94A0L
 
     BackHandler(onBack = onFinish)
 
-    LaunchedEffect(route.id) {
-        while (progress < 1f) {
-            delay(130)
-            progress = (progress + 0.0036f).coerceAtMost(1f)
+    // Initial overview of the whole route; afterwards the camera follows real device fixes only.
+    LaunchedEffect(route.id, controller.isReady) {
+        if (controller.isReady) {
+            OssBounds.of(route.geometry)?.let { bounds ->
+                controller.fitBounds(bounds, paddingPx = 96)
+            }
         }
     }
-    LaunchedEffect(progress) {
-        val computed = (progress * steps.size).toInt().coerceIn(0, steps.lastIndex)
-        if (computed != stepIndex) stepIndex = computed
-    }
-
-    val me = remember(progress, route.id) { geoPointAlong(route.geometry.map { GeoPoint(it.lat, it.lon) }, progress) }
-    val bucket = (progress * 24).toInt()
-    LaunchedEffect(bucket, controller.isReady) {
-        if (controller.isReady) {
-            controller.moveTo(me.lat, me.lon, 14.5f, animate = true)
+    var lastFollowedPoint by remember(route.id) { mutableStateOf<GeoLatLon?>(null) }
+    LaunchedEffect(liveLocation?.point, controller.isReady) {
+        val point = liveLocation?.point ?: return@LaunchedEffect
+        val previous = lastFollowedPoint
+        if (controller.isReady && (previous == null || RouteTracker.haversineMeters(previous, point) >= 12.0)) {
+            lastFollowedPoint = point
+            controller.moveTo(point.lat, point.lon, 16f, animate = true)
         }
     }
 
     val remainingMinutes = ceil((1f - progress) * route.durationMinutes).toInt().coerceAtLeast(0)
     val remainingKm = (1f - progress) * route.distanceKm
+    val headerLabel = when {
+        !locationAccess.granted -> "Нужна геолокация"
+        liveLocation == null -> "Определяем местоположение…"
+        arrived -> "Вы прибыли"
+        offRoute -> "Вы вне маршрута"
+        else -> "Шаг ${stepIndex + 1} из ${steps.size}"
+    }
+    val headerText = when {
+        !locationAccess.granted -> "Разрешите доступ к геолокации"
+        liveLocation == null -> "Ожидаем GPS или сеть"
+        arrived -> "Прибытие: ${to.name}"
+        offRoute -> "Вернитесь на линию маршрута"
+        else -> step.instruction
+    }
+    val headerSubtitle = when {
+        !locationAccess.granted -> "Навигация не начнётся, пока нет доступа к вашему местоположению"
+        liveLocation == null -> "Маршрут показан целиком · ${route.source.uppercase()}"
+        offRoute -> "До линии маршрута ≈ ${formatOssDistance(match!!.distanceToRouteMeters)}"
+        else -> "OpenStreetMap · ${route.source.uppercase()} · ${from.name} → ${to.name}"
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         OssMap(
@@ -829,21 +873,49 @@ private fun OssNavigationActiveView(
                         title = to.name,
                     ),
                 )
+                liveLocation?.let { fix ->
+                    add(
+                        OssMapMarker(
+                            id = "me",
+                            lat = fix.point.lat,
+                            lon = fix.point.lon,
+                            label = "Я",
+                            color = accent,
+                            title = "Вы здесь",
+                        ),
+                    )
+                }
+            },
+            polylines = buildList {
+                val remaining = onRouteMatch?.remainingGeometry?.takeIf { it.size >= 2 }
+                if (remaining != null) {
+                    add(
+                        OssMapPolyline(
+                            id = "${route.id}:base",
+                            points = route.geometry,
+                            color = muted,
+                            width = 6f,
+                        ),
+                    )
+                }
                 add(
-                    OssMapMarker(id = "me", lat = me.lat, lon = me.lon, label = "Я", color = accent, title = "Вы здесь"),
+                    OssMapPolyline(
+                        id = route.id,
+                        points = remaining ?: route.geometry,
+                        color = accent,
+                        width = 8f,
+                        outlineColor = if (darkTheme) 0xFF0E1518 else 0xFFFFFFFF,
+                    ),
                 )
             },
-            polylines = listOf(
-                OssMapPolyline(
-                    id = route.id,
-                    points = route.geometry,
-                    color = accent,
-                    width = 8f,
-                    outlineColor = if (darkTheme) 0xFF0E1518 else 0xFFFFFFFF,
-                ),
-            ),
             nightMode = darkTheme,
             onMapTap = {},
+        )
+
+        OssAttributionPill(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, bottom = 128.dp),
         )
 
         Surface(
@@ -870,7 +942,11 @@ private fun OssNavigationActiveView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (arrived) Icons.Rounded.Navigation else Icons.Rounded.DirectionsCar,
+                            imageVector = when {
+                                arrived -> Icons.Rounded.Navigation
+                                !locationAccess.granted || liveLocation == null -> Icons.Rounded.MyLocation
+                                else -> Icons.Rounded.DirectionsCar
+                            },
                             contentDescription = null,
                             modifier = Modifier.size(26.dp),
                         )
@@ -879,24 +955,40 @@ private fun OssNavigationActiveView(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        if (arrived) "Вы прибыли" else "Шаг ${stepIndex + 1} из ${steps.size}",
+                        headerLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = scheme.primary,
+                        color = if (offRoute) scheme.error else scheme.primary,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        if (arrived) "Прибытие: ${to.name}" else step.instruction,
+                        headerText,
                         style = MaterialTheme.typography.titleLargeEmphasized,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "OpenStreetMap · ${route.source.uppercase()} · ${from.name} → ${to.name}",
+                        headerSubtitle,
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (!locationAccess.granted) {
+                        Spacer(Modifier.height(8.dp))
+                        Surface(
+                            onClick = { locationAccess.request() },
+                            shape = RoundedCornerShape(18.dp),
+                            color = scheme.primary,
+                            contentColor = scheme.onPrimary,
+                        ) {
+                            Text(
+                                "Разрешить доступ",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -917,11 +1009,21 @@ private fun OssNavigationActiveView(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            if (arrived) "Прибытие" else "Осталось ${formatOssDuration(remainingMinutes)}",
+                            text = when {
+                                !locationAccess.granted -> "Геолокация выключена"
+                                liveLocation == null -> "Ожидание геолокации"
+                                arrived -> "Прибытие"
+                                else -> "Осталось ${formatOssDuration(remainingMinutes)}"
+                            },
                             style = MaterialTheme.typography.titleLargeEmphasized,
                         )
                         Text(
-                            "${String.format(java.util.Locale.US, "%.1f", remainingKm)} км · ${route.source.uppercase()}",
+                            text = when {
+                                match == null -> "${formatOssKm(route.distanceKm)} км · ${route.source.uppercase()}"
+                                offRoute -> "${formatOssKm(route.distanceKm)} км · ${route.source.uppercase()} · вне маршрута"
+                                arrived -> "0 км · ${route.source.uppercase()}"
+                                else -> "${formatOssKm(remainingKm)} км · ${route.source.uppercase()}"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = scheme.onSurfaceVariant,
                         )
@@ -942,6 +1044,11 @@ private fun OssNavigationActiveView(
         }
     }
 }
+
+private fun formatOssKm(km: Double): String = String.format(java.util.Locale.US, "%.1f", km)
+
+private fun formatOssDistance(meters: Double): String =
+    if (meters >= 1000.0) "${formatOssKm(meters / 1000.0)} км" else "${meters.roundToInt()} м"
 
 private fun OssTravelMode.toGeoMode(): GeoMode = when (this) {
     OssTravelMode.CAR -> GeoMode.CAR

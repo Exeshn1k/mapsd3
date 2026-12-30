@@ -1,11 +1,9 @@
 package com.mapsd3
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DirectionsTransit
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Subway
-import androidx.compose.material.icons.rounded.DirectionsTransit
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Subway
@@ -26,7 +24,6 @@ enum class AppTab(
 ) {
     MAP("Карта", Icons.Rounded.Map, Icons.Outlined.Map),
     ROUTE("Маршрут", Icons.Rounded.Route, Icons.Outlined.Route),
-    TRANSIT("Транспорт", Icons.Rounded.DirectionsTransit, Icons.Outlined.DirectionsTransit),
     METRO("Метро", Icons.Rounded.Subway, Icons.Outlined.Subway),
 }
 
@@ -91,12 +88,6 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
     var pendingOnlineDestination by mutableStateOf<OnlineEndpoint?>(null)
     /** Set by the metro screen to jump to a station on the main city map. */
     var pendingMapFocus by mutableStateOf<MapFocusRequest?>(null)
-    /** Set by the map or metro screen to open a transit stop's live board. */
-    var pendingStopId by mutableStateOf<String?>(null)
-    /** Set by the city map to open the live transit view on a specific vehicle. */
-    var pendingLiveVehicleId by mutableStateOf<String?>(null)
-    /** Set by the transit screen to open the live view following a whole route. */
-    var pendingLiveRouteId by mutableStateOf<String?>(null)
 
     fun selectTab(tab: AppTab) {
         if (tab == selectedTab) return
@@ -229,33 +220,6 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
 
     fun consumeDestination() {
         pendingDestinationId = null
-    }
-
-    fun openTransitStop(stopId: String) {
-        pendingStopId = stopId
-        navigateToTab(AppTab.TRANSIT)
-    }
-
-    fun consumeStop() {
-        pendingStopId = null
-    }
-
-    fun openLiveVehicle(vehicleId: String) {
-        pendingLiveVehicleId = vehicleId
-        navigateToTab(AppTab.TRANSIT)
-    }
-
-    fun openLiveRoute(routeId: String) {
-        pendingLiveRouteId = routeId
-        navigateToTab(AppTab.TRANSIT)
-    }
-
-    fun consumeLiveVehicle() {
-        pendingLiveVehicleId = null
-    }
-
-    fun consumeLiveRoute() {
-        pendingLiveRouteId = null
     }
 
     private fun Set<String>.toggle(id: String): Set<String> = if (contains(id)) this - id else this + id

@@ -45,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,16 +59,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapsd3.AppViewModel
+import com.mapsd3.data.MetroData
+import com.mapsd3.data.MetroLine
+import com.mapsd3.data.TransitData
+import com.mapsd3.data.TransitMode
 import com.mapsd3.geo.GeoConfig
 import com.mapsd3.geo.GeoLatLon
 import com.mapsd3.geo.GeoPlace
 import com.mapsd3.geo.GeoRepository
+import com.mapsd3.metro.MetroColorContrast
+import com.mapsd3.metro.MetroHubLayout
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.map.MapStyleMode
+import com.mapsd3.ui.oss.CompassMapButton
+import com.mapsd3.ui.oss.OssAttributionPill
 import com.mapsd3.ui.oss.OssBounds
 import com.mapsd3.ui.oss.OssMap
 import com.mapsd3.ui.oss.OssMapMarker
+import com.mapsd3.ui.oss.OssMapPolyline
+import com.mapsd3.ui.oss.OssMarkerKind
 import com.mapsd3.ui.oss.rememberGeoRepository
 import com.mapsd3.ui.oss.rememberOssMapController
 import com.mapsd3.ui.yandex.GeoPoint
@@ -75,10 +86,20 @@ import com.mapsd3.ui.yandex.OnlineEndpoint
 import com.mapsd3.ui.yandex.RussiaCity
 import com.mapsd3.ui.yandex.russiaCities
 import java.util.Locale
+import kotlin.math.roundToInt
+
+private const val METRO_LINES_MIN_ZOOM = 9.5f
+private const val METRO_HUBS_MIN_ZOOM = 11.0f
+private const val METRO_ALL_HUBS_MIN_ZOOM = 13.0f
+private const val TRANSIT_STOPS_MIN_ZOOM = 12.0f
+
+private fun dimColor(color: Long, alpha: Int = 0x38): Long =
+    (alpha.toLong() shl 24) or (color and 0xFFFFFFL)
 
 /**
  * OSS map screen: MapLibre Native + OpenStreetMap tiles/style, Photon/Nominatim search,
  * Valhalla/OSRM routes. No Yandex MapKit dependency; no fake traffic layer in OSS mode.
+ * Also renders interactive Moscow transit stops, routes and the metro network.
  */
 @Composable
 fun OssMapScreen(
@@ -96,10 +117,40 @@ fun OssMapScreen(
     var selectedPlace by remember { mutableStateOf<GeoPlace?>(null) }
     var selectedCity by remember { mutableStateOf<RussiaCity?>(null) }
     var pendingLocationFocus by remember { mutableStateOf(false) }
+    var selectedStopId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTransitRouteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedMetroHubId by rememberSaveable { mutableStateOf<String?>(null) }
+    var highlightedLineId by rememberSaveable { mutableStateOf<String?>(null) }
+    var cameraZoom by remember { mutableFloatStateOf(GeoConfig.DEFAULT_MAP_ZOOM) }
 
-    BackHandler(enabled = selectedPlace != null || selectedCity != null) {
+    val metroHubs = remember { MetroHubLayout.build(MetroData.lines) }
+    val metroHubsById = remember(metroHubs) { metroHubs.associateBy { it.id } }
+    val metroLineColors = remember {
+        MetroData.lines.associate { line ->
+            line.id to MetroColorContrast.ensureContrast(
+                color = line.color,
+                background = 0xFFFFFFFFL,
+                minRatio = 2.4,
+                darkTheme = false,
+            )
+        }
+    }
+    val selectedStop = selectedStopId?.let { TransitData.stopById(it) }
+    val selectedTransitRoute = selectedTransitRouteId?.let { TransitData.routeById(it) }
+    val selectedMetroHub = selectedMetroHubId?.let { metroHubsById[it] }
+    val highlightedLine = highlightedLineId?.let { MetroData.lineById(it) }
+
+    fun clearTransitSelection() {
+        selectedStopId = null
+        selectedTransitRouteId = null
+        selectedMetroHubId = null
+        highlightedLineId = null
+    }
+
+    BackHandler(enabled = selectedStopId == null && selectedTransitRouteId == null && (selectedPlace != null || selectedCity != null || selectedMetroHubId != null)) {
         selectedPlace = null
         selectedCity = null
+        clearTransitSelection()
     }
 
     // Metro screen's "На карте" request: open OSS search for the station name.
@@ -109,6 +160,7 @@ fun OssMapScreen(
             initialSearchQuery = "${focusRequest.title} метро"
             selectedPlace = null
             selectedCity = null
+            clearTransitSelection()
             searchOpen = true
             vm.consumeMapFocus(focusRequest.token)
         }
@@ -133,8 +185,26 @@ fun OssMapScreen(
                 pendingLocationFocus = false
                 selectedPlace = null
                 selectedCity = null
+                clearTransitSelection()
                 controller.moveTo(point.lat, point.lon, 15.5f)
             }
+        }
+    }
+
+    // Fit the selected transit route (with all its stops) and highlighted metro line.
+    LaunchedEffect(selectedTransitRouteId, controller.isReady) {
+        val route = selectedTransitRoute ?: return@LaunchedEffect
+        val points = transitRoutePoints(route).map { it.second }
+        if (controller.isReady) {
+            OssBounds.of(points)?.let { controller.fitBounds(it, paddingPx = 150) }
+        }
+    }
+    LaunchedEffect(highlightedLineId, selectedMetroHubId, controller.isReady) {
+        if (selectedMetroHubId == null) return@LaunchedEffect
+        val line = highlightedLine ?: return@LaunchedEffect
+        val points = line.stations.map { GeoLatLon(it.lat, it.lon) }
+        if (controller.isReady) {
+            OssBounds.of(points)?.let { controller.fitBounds(it, paddingPx = 96) }
         }
     }
 
@@ -161,6 +231,121 @@ fun OssMapScreen(
                 ),
             )
         }
+        if (vm.stopsOnMap) {
+            val route = selectedTransitRoute
+            if (route != null && selectedStop != null) {
+                // Route detail mode: numbered stops along the chosen route.
+                transitRoutePoints(route).forEachIndexed { index, (stop, point) ->
+                    add(
+                        OssMapMarker(
+                            id = "route_stop:$index:${stop.id}",
+                            lat = point.lat,
+                            lon = point.lon,
+                            label = "${index + 1}",
+                            color = route.color,
+                            title = stop.name,
+                            kind = OssMarkerKind.STOP,
+                            sizeDp = if (stop.id == selectedStopId) 30f else 24f,
+                        ),
+                    )
+                }
+            } else {
+                if (cameraZoom >= METRO_HUBS_MIN_ZOOM) {
+                    val showAllHubs = cameraZoom >= METRO_ALL_HUBS_MIN_ZOOM
+                    metroHubs.forEach { hub ->
+                        if (!showAllHubs && !hub.isInterchange && hub.id != selectedMetroHubId &&
+                            highlightedLine?.let { hub.containsLine(it.id) } != true
+                        ) {
+                            return@forEach
+                        }
+                        val primaryStation = hub.members.firstOrNull() ?: return@forEach
+                        val line = highlightedLine
+                            ?.takeIf { hub.containsLine(it.id) }
+                            ?: hub.lineIds.firstNotNullOfOrNull { MetroData.lineById(it) }
+                            ?: return@forEach
+                        val onHighlighted = highlightedLine == null || hub.containsLine(highlightedLine.id)
+                        val mappedColor = metroLineColors[line.id] ?: line.color
+                        val lineColor = if (onHighlighted) mappedColor else dimColor(mappedColor)
+                        val stationWithGeo = hub.members.firstNotNullOfOrNull { member ->
+                            MetroData.stationById(member.stationId)?.takeIf { it.lat != 0.0 && it.lon != 0.0 }
+                        } ?: return@forEach
+                        add(
+                            OssMapMarker(
+                                id = "metro_hub:${hub.id}",
+                                lat = stationWithGeo.lat,
+                                lon = stationWithGeo.lon,
+                                label = "М",
+                                color = lineColor,
+                                title = primaryStation.stationName,
+                                kind = OssMarkerKind.CIRCLE,
+                                sizeDp = if (hub.id == selectedMetroHubId) 30f else if (onHighlighted) 24f else 18f,
+                            ),
+                        )
+                    }
+                }
+                if (cameraZoom >= TRANSIT_STOPS_MIN_ZOOM) {
+                    TransitData.stops.forEach { stop ->
+                        val point = TransitMapGeo.stopPoint(stop)
+                        val mode = stop.modes.firstOrNull() ?: TransitMode.BUS
+                        add(
+                            OssMapMarker(
+                                id = "transit_stop:${stop.id}",
+                                lat = point.lat,
+                                lon = point.lon,
+                                label = transitModeLetter(mode),
+                                color = transitModeColor(mode),
+                                title = stop.name,
+                                kind = OssMarkerKind.STOP,
+                                sizeDp = if (stop.id == selectedStopId) 30f else 24f,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val polylines = buildList {
+        if (vm.stopsOnMap) {
+            val route = selectedTransitRoute
+            if (route != null && selectedStop != null) {
+                val points = transitRoutePoints(route).map { it.second }
+                if (points.size >= 2) {
+                    add(
+                        OssMapPolyline(
+                            id = "transit_route:${route.id}",
+                            points = points,
+                            color = route.color,
+                            width = 8f,
+                            outlineColor = if (night) 0xFF0E1518 else 0xFFFFFFFF,
+                        ),
+                    )
+                }
+            } else if (cameraZoom >= METRO_LINES_MIN_ZOOM) {
+                MetroData.lines.forEach { line ->
+                    val base = line.stations.map { GeoLatLon(it.lat, it.lon) }
+                    val points = if (line.isCircle && base.size > 1) base + base.first() else base
+                    if (points.size >= 2) {
+                        val isHighlighted = highlightedLine?.id == line.id
+                        val dimmed = highlightedLine != null && !isHighlighted
+                        val mappedColor = metroLineColors[line.id] ?: line.color
+                        add(
+                            OssMapPolyline(
+                                id = "metro_line:${line.id}",
+                                points = points,
+                                color = if (dimmed) dimColor(mappedColor, 0x45) else mappedColor,
+                                width = when {
+                                    isHighlighted -> 8f
+                                    dimmed -> 3f
+                                    else -> 4.5f
+                                },
+                                outlineColor = if (isHighlighted) (if (night) 0xFF0E1518 else 0xFFFFFFFF) else null,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -168,10 +353,42 @@ fun OssMapScreen(
             controller = controller,
             modifier = Modifier.fillMaxSize(),
             markers = markers,
+            polylines = polylines,
             nightMode = night,
+            onMarkerTap = { id ->
+                when {
+                    id.startsWith("transit_stop:") -> {
+                        val stopId = id.removePrefix("transit_stop:")
+                        selectedPlace = null
+                        selectedCity = null
+                        selectedMetroHubId = null
+                        highlightedLineId = null
+                        selectedTransitRouteId = null
+                        selectedStopId = if (selectedStopId == stopId) null else stopId
+                    }
+                    id.startsWith("metro_hub:") -> {
+                        val hubId = id.removePrefix("metro_hub:")
+                        val hub = metroHubsById[hubId] ?: return@OssMap
+                        val lines = hub.members.mapNotNull { member -> MetroData.lineById(member.lineId) }.distinctBy { it.id }
+                        val nextLine = lines.firstOrNull { it.id == highlightedLineId } ?: lines.firstOrNull()
+                        selectedPlace = null
+                        selectedCity = null
+                        selectedStopId = null
+                        selectedTransitRouteId = null
+                        selectedMetroHubId = hub.id
+                        highlightedLineId = nextLine?.id
+                    }
+                    id.startsWith("route_stop:") -> Unit
+                }
+            },
             onMapTap = {
                 selectedPlace = null
                 selectedCity = null
+                clearTransitSelection()
+            },
+            onCameraChanged = { _, zoom ->
+                val quantized = (zoom * 2f).roundToInt() / 2f
+                if (quantized != cameraZoom) cameraZoom = quantized
             },
         )
 
@@ -263,6 +480,7 @@ fun OssMapScreen(
                         onClick = {
                             selectedPlace = null
                             selectedCity = city
+                            clearTransitSelection()
                             controller.moveTo(city.point.lat, city.point.lon, city.zoom)
                         },
                     )
@@ -274,9 +492,20 @@ fun OssMapScreen(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 12.dp)
-                .padding(top = 40.dp, bottom = if (selectedPlace != null || selectedCity != null) 250.dp else 40.dp),
+                .padding(
+                    top = 40.dp,
+                    bottom = when {
+                        selectedPlace != null || selectedCity != null -> 250.dp
+                        selectedMetroHub != null -> 120.dp
+                        else -> 40.dp
+                    },
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            CompassMapButton(
+                bearingDegrees = controller.cameraBearing,
+                onClick = { controller.resetNorth() },
+            )
             MapRoundButton(Icons.Rounded.Add, "Приблизить") { controller.zoomBy(1f) }
             MapRoundButton(Icons.Rounded.Remove, "Отдалить") { controller.zoomBy(-1f) }
             MapRoundButton(Icons.Rounded.MyLocation, "Где я") {
@@ -284,6 +513,7 @@ fun OssMapScreen(
                 if (locationAccess.granted && known != null) {
                     selectedPlace = null
                     selectedCity = null
+                    clearTransitSelection()
                     controller.moveTo(known.lat, known.lon, 15.5f)
                 } else {
                     pendingLocationFocus = true
@@ -293,7 +523,40 @@ fun OssMapScreen(
             MapRoundButton(Icons.Rounded.Public, "Показать Россию") {
                 selectedPlace = null
                 selectedCity = null
+                clearTransitSelection()
                 controller.fitBounds(OssBounds(41.2, 81.0, 19.0, 179.0), paddingPx = 64)
+            }
+        }
+
+        OssAttributionPill(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 12.dp, bottom = when {
+                    selectedPlace != null || selectedCity != null -> 262.dp
+                    selectedMetroHub != null -> 108.dp
+                    else -> 12.dp
+                }),
+        )
+
+        if (selectedMetroHub != null && highlightedLine != null) {
+            val hub = selectedMetroHub
+            val line = highlightedLine
+            val choices = remember(hub) {
+                hub.members.mapNotNull { member -> MetroData.lineById(member.lineId) }.distinctBy { it.id }
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                MetroLineHighlightCard(
+                    line = line,
+                    stationName = hub.name,
+                    lineChoices = choices,
+                    onSelectLine = { highlightedLineId = it.id },
+                    onClose = { clearTransitSelection() },
+                )
             }
         }
 
@@ -374,6 +637,7 @@ fun OssMapScreen(
             onSelect = { place ->
                 selectedPlace = place
                 selectedCity = null
+                clearTransitSelection()
                 searchOpen = false
                 controller.moveTo(place.lat, place.lon, 16f)
             },
@@ -381,6 +645,7 @@ fun OssMapScreen(
             onSelectCity = { city ->
                 selectedPlace = null
                 selectedCity = city
+                clearTransitSelection()
                 searchOpen = false
                 controller.moveTo(city.point.lat, city.point.lon, city.zoom)
             },
@@ -391,6 +656,20 @@ fun OssMapScreen(
             },
             myLocationAvailable = locationAccess.granted,
             previewPlaces = emptyList(),
+        )
+    }
+
+    val stopForSheet = selectedStop
+    if (stopForSheet != null) {
+        TransitStopRoutesSheet(
+            stop = stopForSheet,
+            selectedRouteId = selectedTransitRouteId,
+            onSelectRoute = { route -> selectedTransitRouteId = route.id },
+            onBackToRoutes = { selectedTransitRouteId = null },
+            onDismiss = {
+                selectedStopId = null
+                selectedTransitRouteId = null
+            },
         )
     }
 }

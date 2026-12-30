@@ -110,13 +110,13 @@ class AppStateTest {
         assertFalse(vm.canGoBack)
         assertFalse("Root tab should let the system exit", vm.goBack())
 
-        vm.selectTab(AppTab.TRANSIT)
+        vm.selectTab(AppTab.ROUTE)
         vm.selectTab(AppTab.METRO)
         assertEquals(AppTab.METRO, vm.selectedTab)
         assertTrue(vm.canGoBack)
 
         assertTrue(vm.goBack())
-        assertEquals(AppTab.TRANSIT, vm.selectedTab)
+        assertEquals(AppTab.ROUTE, vm.selectedTab)
         assertTrue(vm.goBack())
         assertEquals(AppTab.MAP, vm.selectedTab)
         assertFalse(vm.goBack())
@@ -185,22 +185,8 @@ class AppStateTest {
         vm.consumeMapFocus(token)
         assertNull(vm.pendingMapFocus)
 
-        vm.openTransitStop("okhotny_ryad")
-        assertEquals(AppTab.TRANSIT, vm.selectedTab)
-        assertEquals("okhotny_ryad", vm.pendingStopId)
-
-        vm.selectedTab = AppTab.MAP
-        vm.openLiveVehicle("bus_144#0")
-        assertEquals(AppTab.TRANSIT, vm.selectedTab)
-        assertEquals("bus_144#0", vm.pendingLiveVehicleId)
-        vm.consumeLiveVehicle()
-        assertNull(vm.pendingLiveVehicleId)
-
-        vm.selectedTab = AppTab.MAP
-        vm.openLiveRoute("tram_3")
-        assertEquals(AppTab.TRANSIT, vm.selectedTab)
-        assertEquals("tram_3", vm.pendingLiveRouteId)
-        vm.consumeLiveRoute()
-        assertNull(vm.pendingLiveRouteId)
+        assertEquals(3, AppTab.entries.size)
+        assertEquals(setOf(AppTab.MAP, AppTab.ROUTE, AppTab.METRO), AppTab.entries.toSet())
+        assertFalse(AppTab.entries.any { it.name == "TRANSIT" })
     }
 }

@@ -54,7 +54,9 @@ import com.mapsd3.metro.toArgbLong
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val BASE_LINE_WIDTH_DP = 7.5f
+private const val BASE_LINE_WIDTH_DP = 9.5f
+private const val METRO_PAPER_LIGHT = 0xFFF7F5F1L
+private const val METRO_TEXT = 0xFF1D2328L
 
 private data class LabelPalette(
     val plate: Color,
@@ -84,8 +86,9 @@ fun MetroMap(
     lines: List<MetroLine> = MetroData.lines,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val dark = MetroColorContrast.isDark(scheme.surface.toArgbLong())
-    val paper = if (dark) Color(0xFF0E1518) else scheme.surfaceContainerLowest
+    // Classic metro-scheme look (like Yandex Metro): light paper with vivid lines and dark labels,
+    // independent of the app chrome theme, so the scheme stays readable in dark mode too.
+    val paper = Color(METRO_PAPER_LIGHT)
     val paperArgb = paper.toArgbLong()
     val textMeasurer = rememberTextMeasurer()
 
@@ -98,14 +101,14 @@ fun MetroMap(
             hubs.forEach { hub -> hub.members.forEach { member -> put(member.stationId, hub) } }
         }
     }
-    val lineColors = remember(lines, paper, dark) {
+    val lineColors = remember(lines, paper) {
         lines.associate { line ->
             line.id to Color(
                 MetroColorContrast.ensureContrast(
                     color = line.color,
                     background = paperArgb,
                     minRatio = MetroColorContrast.MIN_LINE_CONTRAST,
-                    darkTheme = dark,
+                    darkTheme = false,
                 ),
             )
         }
@@ -117,11 +120,11 @@ fun MetroMap(
     val selectedMemberIndex = selectedHub?.members?.indexOfFirst { it.stationId == selectedStationId } ?: -1
 
     val palette = LabelPalette(
-        plate = paper.copy(alpha = 0.87f),
-        halo = paper,
-        text = scheme.onSurface,
-        selectedPlate = scheme.primaryContainer.copy(alpha = 0.97f),
-        selectedText = scheme.onPrimaryContainer,
+        plate = paper.copy(alpha = 0.92f),
+        halo = Color.White,
+        text = Color(METRO_TEXT),
+        selectedPlate = Color.White,
+        selectedText = scheme.primary,
         selectedBorder = scheme.primary,
     )
     val labelCache = remember(textMeasurer) { mutableMapOf<Pair<String, Boolean>, TextLayoutResult>() }
@@ -204,28 +207,8 @@ fun MetroMap(
             val tier = MetroReadabilityPolicy.tierFor(camera.zoom)
             val hasActiveLine = activeLine != null
 
-            // Paper with a soft vignette and a dotted grid.
+            // Plain light paper (like a printed/Yandex metro scheme), no dark blueprint grid.
             drawRect(paper)
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(scheme.primaryContainer.copy(alpha = if (dark) 0.10f else 0.22f), Color.Transparent),
-                    center = Offset(vp.width * 0.5f + camera.offset.x * 0.25f, vp.height * 0.42f),
-                    radius = max(vp.width, vp.height) * 0.72f,
-                ),
-            )
-            val dotSpacing = 26.dp.toPx()
-            val dotRadius = 1.05.dp.toPx()
-            val startX = ((tx % dotSpacing) + dotSpacing) % dotSpacing
-            val startY = ((ty % dotSpacing) + dotSpacing) % dotSpacing
-            var gx = startX
-            while (gx < size.width) {
-                var gy = startY
-                while (gy < size.height) {
-                    drawCircle(scheme.outlineVariant.copy(alpha = if (dark) 0.35f else 0.45f), dotRadius, Offset(gx, gy))
-                    gy += dotSpacing
-                }
-                gx += dotSpacing
-            }
 
             withTransform({
                 translate(tx, ty)
@@ -406,17 +389,25 @@ private fun DrawScope.drawStationDot(
     tier: MetroZoomTier,
 ) {
     val radiusDp = when (tier) {
-        MetroZoomTier.OVERVIEW -> 4.0f
-        MetroZoomTier.MID -> 4.8f
-        MetroZoomTier.DETAIL -> 5.2f
+        MetroZoomTier.OVERVIEW -> 4.8f
+        MetroZoomTier.MID -> 5.4f
+        MetroZoomTier.DETAIL -> 6.0f
     }
-    val ringDp = if (tier == MetroZoomTier.OVERVIEW) 1.9f else 2.4f
-    val radius = radiusDp.dp.toPx() / s
+    val ringDp = when (tier) {
+        MetroZoomTier.OVERVIEW -> 2.4f
+        MetroZoomTier.MID -> 2.7f
+        MetroZoomTier.DETAIL -> 3.0f
+    }
+    val outer = radiusDp.dp.toPx() / s
     val ring = ringDp.dp.toPx() / s
-    val casing = 1.5f.dp.toPx() / s
-    drawCircle(paper.copy(alpha = 0.75f * alpha), radius = radius + casing, center = center)
-    drawCircle(paper.copy(alpha = alpha), radius = radius, center = center)
-    drawCircle(color.copy(alpha = alpha), radius = radius, center = center, style = Stroke(width = ring))
+    // Classic metro-scheme station: white disc with a colored ring.
+    drawCircle(paper.copy(alpha = 0.98f * alpha), radius = outer, center = center)
+    drawCircle(
+        color = color.copy(alpha = alpha),
+        radius = (outer - ring / 2f).coerceAtLeast(0f),
+        center = center,
+        style = Stroke(width = ring),
+    )
 }
 
 private fun DrawScope.drawHubMarker(
@@ -429,16 +420,21 @@ private fun DrawScope.drawHubMarker(
     scheme: ColorScheme,
 ) {
     val radiusDp = when (tier) {
-        MetroZoomTier.OVERVIEW -> 6.2f
-        MetroZoomTier.MID -> 6.8f
-        MetroZoomTier.DETAIL -> 7.4f
+        MetroZoomTier.OVERVIEW -> 7.0f
+        MetroZoomTier.MID -> 8.0f
+        MetroZoomTier.DETAIL -> 9.0f
+    }
+    val ringDp = when (tier) {
+        MetroZoomTier.OVERVIEW -> 2.5f
+        MetroZoomTier.MID -> 2.8f
+        MetroZoomTier.DETAIL -> 3.0f
     }
     val radius = radiusDp.dp.toPx() / s
-    val ring = 2.2f.dp.toPx() / s
-    drawCircle(paper.copy(alpha = 0.72f * alpha), radius = radius + 1.8f.dp.toPx() / s, center = center)
-    drawCircle(paper.copy(alpha = alpha), radius = radius, center = center)
+    val ring = ringDp.dp.toPx() / s
+    drawCircle(paper.copy(alpha = alpha), radius = radius + 1.4f.dp.toPx() / s, center = center)
+    drawCircle(Color.White.copy(alpha = alpha), radius = radius, center = center)
     if (colors.isEmpty()) {
-        drawCircle(scheme.outline.copy(alpha = alpha), radius = radius, center = center, style = Stroke(width = ring))
+        drawCircle(scheme.outline.copy(alpha = alpha), radius = radius - ring / 2f, center = center, style = Stroke(width = ring))
         return
     }
     if (colors.size == 1) {
@@ -453,7 +449,7 @@ private fun DrawScope.drawHubMarker(
     val arcRadius = radius - ring / 2f
     val topLeft = Offset(center.x - arcRadius, center.y - arcRadius)
     val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
-    val gapDeg = 16f
+    val gapDeg = 12f
     val sweep = 360f / colors.size - gapDeg
     colors.forEachIndexed { index, color ->
         val start = -90f + index * (360f / colors.size) + gapDeg / 2f
@@ -477,11 +473,17 @@ private fun DrawScope.drawMemberDot(
     paper: Color,
     tier: MetroZoomTier,
 ) {
-    val radiusDp = if (tier == MetroZoomTier.DETAIL) 4.0f else 3.3f
-    val radius = radiusDp.dp.toPx() / s
-    val casing = 1.3f.dp.toPx() / s
-    drawCircle(paper.copy(alpha = 0.9f * alpha), radius = radius + casing, center = center)
-    drawCircle(color.copy(alpha = alpha), radius = radius, center = center)
+    val radiusDp = if (tier == MetroZoomTier.DETAIL) 4.8f else 4.0f
+    val ringDp = 2.2f
+    val outer = radiusDp.dp.toPx() / s
+    val ring = ringDp.dp.toPx() / s
+    drawCircle(paper.copy(alpha = 0.98f * alpha), radius = outer, center = center)
+    drawCircle(
+        color = color.copy(alpha = alpha),
+        radius = (outer - ring / 2f).coerceAtLeast(0f),
+        center = center,
+        style = Stroke(width = ring),
+    )
 }
 
 private fun DrawScope.drawMetroLabels(
@@ -535,8 +537,9 @@ private fun DrawScope.drawMetroLabels(
         )
         if (show) {
             primary += candidate
-        } else if (tier == MetroZoomTier.MID && activeLineId == null && !isInterchange) {
-            // MID without an active line: plain stations get labels "по мере места".
+        } else if (activeLineId == null && !isInterchange) {
+            // Plain station labels are placed in the second pass as long as free space remains,
+            // so the overview looks like a real metro scheme instead of an empty field.
             secondary += candidate
         }
     }
@@ -549,9 +552,9 @@ private fun DrawScope.drawMetroLabels(
             textMeasurer.measure(
                 text = text,
                 style = TextStyle(
-                    fontSize = 10.5.sp,
+                    fontSize = if (bold) 11.sp else 10.sp,
                     lineHeight = 13.sp,
-                    fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
                 ),
                 maxLines = 1,
             )
@@ -593,43 +596,44 @@ private fun DrawScope.drawMetroLabels(
             Rect(left, top, left + w, top + h)
         }
 
-        val plateColor = if (candidate.isSelected) palette.selectedPlate else palette.plate
-        val textColor = if (candidate.isSelected) palette.selectedText else palette.text
-        val haloColor = if (candidate.isSelected) palette.selectedPlate else palette.halo
         val textAlpha = if (activeLineId != null && !candidate.isOnActive && !candidate.isInterchange && !candidate.isSelected) {
-            0.78f
+            0.55f
         } else {
             1f
         }
-        drawRoundRect(
-            color = plateColor.copy(alpha = plateColor.alpha * textAlpha),
-            topLeft = Offset(rect.left, rect.top),
-            size = Size(rect.width, rect.height),
-            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-        )
+        val textColor = if (candidate.isSelected) palette.selectedText else palette.text
+        val haloColor = Color.White
+        val textTopLeft = Offset(rect.left + padH, rect.top + padV)
+        // Selected label gets a floating white pill; ordinary labels sit directly on the paper
+        // with a white halo, like Yandex Metro / printed metro schemes.
         if (candidate.isSelected) {
             drawRoundRect(
-                color = palette.selectedBorder.copy(alpha = 0.9f),
+                color = palette.selectedPlate.copy(alpha = 0.98f),
                 topLeft = Offset(rect.left, rect.top),
                 size = Size(rect.width, rect.height),
-                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                style = Stroke(width = 1.dp.toPx()),
+                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
+            )
+            drawRoundRect(
+                color = palette.selectedBorder,
+                topLeft = Offset(rect.left, rect.top),
+                size = Size(rect.width, rect.height),
+                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
+                style = Stroke(width = 1.6.dp.toPx()),
             )
         }
-        val textTopLeft = Offset(rect.left + padH, rect.top + padV)
-        val haloShift = 1.2.dp.toPx()
-        // Pass 1: halo/outline around the text.
-        val haloColorOut = haloColor.copy(alpha = haloColor.alpha * textAlpha)
-        drawText(layout, color = haloColorOut, topLeft = Offset(textTopLeft.x - haloShift, textTopLeft.y))
-        drawText(layout, color = haloColorOut, topLeft = Offset(textTopLeft.x + haloShift, textTopLeft.y))
-        drawText(layout, color = haloColorOut, topLeft = Offset(textTopLeft.x, textTopLeft.y - haloShift))
-        drawText(layout, color = haloColorOut, topLeft = Offset(textTopLeft.x, textTopLeft.y + haloShift))
-        drawText(layout, color = haloColorOut, topLeft = Offset(textTopLeft.x - haloShift, textTopLeft.y - haloShift))
-        drawText(layout, color = haloColorOut, topLeft = Offset(textTopLeft.x + haloShift, textTopLeft.y - haloShift))
-        drawText(layout, color = haloColorOut, topLeft = Offset(textTopLeft.x - haloShift, textTopLeft.y + haloShift))
-        drawText(layout, color = haloColorOut, topLeft = Offset(textTopLeft.x + haloShift, textTopLeft.y + haloShift))
+        val haloShift = 1.3.dp.toPx()
+        // Pass 1: white halo around the text.
+        val haloOut = haloColor.copy(alpha = textAlpha)
+        drawText(layout, color = haloOut, topLeft = Offset(textTopLeft.x - haloShift, textTopLeft.y))
+        drawText(layout, color = haloOut, topLeft = Offset(textTopLeft.x + haloShift, textTopLeft.y))
+        drawText(layout, color = haloOut, topLeft = Offset(textTopLeft.x, textTopLeft.y - haloShift))
+        drawText(layout, color = haloOut, topLeft = Offset(textTopLeft.x, textTopLeft.y + haloShift))
+        drawText(layout, color = haloOut, topLeft = Offset(textTopLeft.x - haloShift, textTopLeft.y - haloShift))
+        drawText(layout, color = haloOut, topLeft = Offset(textTopLeft.x + haloShift, textTopLeft.y - haloShift))
+        drawText(layout, color = haloOut, topLeft = Offset(textTopLeft.x - haloShift, textTopLeft.y + haloShift))
+        drawText(layout, color = haloOut, topLeft = Offset(textTopLeft.x + haloShift, textTopLeft.y + haloShift))
         // Pass 2: main text.
-        drawText(layout, color = textColor.copy(alpha = textColor.alpha * textAlpha), topLeft = textTopLeft)
+        drawText(layout, color = textColor.copy(alpha = textAlpha), topLeft = textTopLeft)
         placed += rect
         return rect
     }

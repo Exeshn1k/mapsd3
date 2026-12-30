@@ -78,6 +78,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -119,7 +120,7 @@ fun MetroScreen(
     initialStationId: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val camera = remember { MapCameraState(initialZoom = 1.28f) }
+    val camera = remember { MapCameraState(initialZoom = 1.285f) }
     val scope = rememberCoroutineScope()
     val inspection = LocalInspectionMode.current
     val chipListState = rememberLazyListState()
@@ -187,7 +188,7 @@ fun MetroScreen(
         activeLineId = null
         selectedStationId = null
         lineSheetId = null
-        scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+        scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.98f, fillY = 0.86f, verticalBias = 0f) }
     }
 
     fun applyDetectedPoint(point: GeoLatLon) {
@@ -201,7 +202,7 @@ fun MetroScreen(
             if (changed) {
                 activeLineId = null
                 selectedStationId = null
-                scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+                scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.98f, fillY = 0.86f, verticalBias = 0f) }
             }
         } else {
             cityUnavailable = true
@@ -269,7 +270,7 @@ fun MetroScreen(
     LaunchedEffect(activeLineId, camera.viewport, inspection) {
         val b = lineBounds
         if (inspection && activeLineId != null && b != null && camera.viewport.width > 0) {
-            camera.focusBounds(b[0], b[1], b[2], b[3], fillX = 0.62f, fillY = 0.52f, verticalBias = -0.05f)
+            camera.focusBounds(b[0], b[1], b[2], b[3], fillX = 0.82f, fillY = 0.72f, verticalBias = -0.04f)
         }
     }
 
@@ -286,13 +287,13 @@ fun MetroScreen(
         selectedStationId = null
         if (activeLineId == line.id) {
             activeLineId = null
-            scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+            scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.98f, fillY = 0.86f, verticalBias = 0f) }
         } else {
             activeLineId = line.id
             val b = lineBounds
             scope.launch {
                 if (b != null) {
-                    camera.focusBounds(b[0], b[1], b[2], b[3], fillX = 0.62f, fillY = 0.5f, verticalBias = -0.04f)
+                    camera.focusBounds(b[0], b[1], b[2], b[3], fillX = 0.82f, fillY = 0.70f, verticalBias = -0.04f)
                 }
             }
         }
@@ -440,7 +441,7 @@ fun MetroScreen(
                         onClick = {
                             activeLineId = null
                             selectedStationId = null
-                            scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+                            scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.98f, fillY = 0.86f, verticalBias = 0f) }
                         },
                     )
                 }
@@ -491,7 +492,10 @@ fun MetroScreen(
                         }
                     },
                     onMapTap = { selectedStationId = null },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(28.dp)),
                 )
 
                 // Map controls.
@@ -507,7 +511,7 @@ fun MetroScreen(
                     MapRoundButton(icon = Icons.Rounded.Map, contentDescription = "Вся схема") {
                         activeLineId = null
                         selectedStationId = null
-                        scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+                        scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.98f, fillY = 0.86f, verticalBias = 0f) }
                     }
                 }
 
@@ -554,7 +558,7 @@ fun MetroScreen(
                                 onClose = {
                                     activeLineId = null
                                     selectedStationId = null
-                                    scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+                                    scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.98f, fillY = 0.86f, verticalBias = 0f) }
                                 },
                                 onOpenScheme = { lineSheetId = activeLine.id },
                             )
@@ -857,8 +861,7 @@ private fun MetroHintCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text("Исследуйте метро", style = MaterialTheme.typography.titleMediumEmphasized)
                 Text(
-                    if (overview) "Увеличьте схему, чтобы увидеть станции и выбрать линию"
-                    else "Выберите линию сверху или коснитесь станции на схеме",
+                    "Коснитесь станции на схеме или выберите линию сверху — ветка подсветится.",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )

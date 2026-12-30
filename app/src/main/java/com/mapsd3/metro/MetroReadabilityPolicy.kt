@@ -19,11 +19,12 @@ object MetroReadabilityPolicy {
     }
 
     /**
-     * Нужна ли подпись станции/узла на этом уровне.
+     * Нужна ли подпись станции/узла на этом уровне как приоритетная.
      *
-     * OVERVIEW — только выбранная станция (никакой «каши» из подписей).
-     * MID — пересадочные узлы, активная линия и выбранная станция.
-     * DETAIL — все подписи (остальные решаются collision avoidance на карте).
+     * OVERVIEW/MID — пересадочные узлы, активная линия и выбранная станция; остальные подписи
+     * добавляются вторым проходом по мере свободного места (collision avoidance), чтобы схема на
+     * обзорном масштабе выглядела как классическая схема метро, а не как пустое поле.
+     * DETAIL — все подписи.
      */
     fun shouldShowLabel(
         tier: MetroZoomTier,
@@ -31,7 +32,7 @@ object MetroReadabilityPolicy {
         isOnActiveLine: Boolean,
         isSelected: Boolean,
     ): Boolean = when (tier) {
-        MetroZoomTier.OVERVIEW -> isSelected
+        MetroZoomTier.OVERVIEW -> isSelected || isInterchange || isOnActiveLine
         MetroZoomTier.MID -> isSelected || isInterchange || isOnActiveLine
         MetroZoomTier.DETAIL -> true
     }

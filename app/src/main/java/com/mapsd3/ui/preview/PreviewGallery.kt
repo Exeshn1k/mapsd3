@@ -69,38 +69,6 @@ fun PreviewNavigator() {
     MapsD3App(vm = previewViewModel("sunset", tab = AppTab.ROUTE))
 }
 
-@Preview(name = "mapsd3 · Транспорт · Лаванда", widthDp = 412, heightDp = 915, showBackground = true)
-@Composable
-fun PreviewTransport() {
-    MapsD3App(vm = previewViewModel("lavender", tab = AppTab.TRANSIT))
-}
-
-@Preview(name = "mapsd3 · Онлайн-карта · Океан", widthDp = 412, heightDp = 915, showBackground = true)
-@Composable
-fun PreviewLiveTransit() {
-    MapsD3App(
-        vm = previewViewModel(
-            themeId = "ocean",
-            tab = AppTab.TRANSIT,
-            configure = { it.pendingLiveVehicleId = "bus_144#0" },
-        ),
-    )
-}
-
-@Preview(name = "mapsd3 · Онлайн-карта · Ночь", widthDp = 412, heightDp = 915, showBackground = true)
-@Composable
-fun PreviewLiveTransitDark() {
-    MapsD3App(
-        vm = previewViewModel(
-            themeId = "mint",
-            tab = AppTab.TRANSIT,
-            mode = ThemeMode.DARK,
-            mapStyle = MapStyleMode.NIGHT,
-            configure = { it.pendingLiveRouteId = "tram_3" },
-        ),
-    )
-}
-
 @Preview(name = "mapsd3 · Метро · Океан", widthDp = 412, heightDp = 915, showBackground = true)
 @Composable
 fun PreviewMetro() {

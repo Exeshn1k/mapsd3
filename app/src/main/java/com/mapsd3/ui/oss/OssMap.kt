@@ -47,6 +47,18 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
+/** Visual style of a map marker. */
+enum class OssMarkerKind {
+    /** Classic pin with a large label badge (route endpoints, search results). */
+    PIN,
+    /** Small filled dot with a white ring (selected route stops, minor points). */
+    DOT,
+    /** White circle with a colored ring and optional short label (metro stations). */
+    CIRCLE,
+    /** Colored rounded badge with a label (transit stops). */
+    STOP,
+}
+
 /** Marker drawn on top of the MapLibre map. [color] is ARGB (use 0xFF......). */
 data class OssMapMarker(
     val id: String,
@@ -55,6 +67,8 @@ data class OssMapMarker(
     val label: String = "",
     val color: Long = 0xFF006B5E,
     val title: String = "",
+    val kind: OssMarkerKind = OssMarkerKind.PIN,
+    val sizeDp: Float = 42f,
 )
 
 data class OssMapPolyline(
@@ -110,6 +124,10 @@ class OssMapController {
     var isReady by mutableStateOf(false)
         private set
 
+    /** Current camera bearing in degrees; 0 means north is up. */
+    var cameraBearing by mutableStateOf(0f)
+        private set
+
     internal var onMarkerTap: ((String) -> Unit)? = null
     internal var onMapTap: ((GeoLatLon) -> Unit)? = null
     internal var onCameraChanged: ((GeoLatLon, Double) -> Unit)? = null
@@ -124,6 +142,16 @@ class OssMapController {
         view.getMapAsync { mapInstance ->
             if (mapView !== view) return@getMapAsync
             map = mapInstance
+            // The built-in MapLibre compass/logo/attribution are laid out without Android edge-to-edge
+            // insets and overlapped the status bar/navigation. Disable them and draw app controls +
+            // the required OpenStreetMap attribution inside our own safe-content layout.
+            mapInstance.uiSettings.apply {
+                setCompassEnabled(false)
+                setLogoEnabled(false)
+                setAttributionEnabled(false)
+                setRotateGesturesEnabled(true)
+                setTiltGesturesEnabled(true)
+            }
             mapInstance.addOnMapClickListener { latLng ->
                 onMapTap?.invoke(GeoLatLon(latLng.latitude, latLng.longitude))
                 true
@@ -134,7 +162,10 @@ class OssMapController {
             }
             mapInstance.addOnCameraMoveListener {
                 val pos = mapInstance.cameraPosition
-                pos?.target?.let { onCameraChanged?.invoke(GeoLatLon(it.latitude, it.longitude), pos.zoom) }
+                pos?.target?.let {
+                    cameraBearing = pos.bearing.toFloat()
+                    onCameraChanged?.invoke(GeoLatLon(it.latitude, it.longitude), pos.zoom)
+                }
             }
             pendingCamera?.let { cam ->
                 pendingCamera = null
@@ -207,6 +238,22 @@ class OssMapController {
         moveTo(target.latitude, target.longitude, next, animate = true)
     }
 
+    /** Resets bearing to north and tilt to zero (the app's compass alignment button). */
+    fun resetNorth() {
+        val instance = map ?: return
+        val pos = instance.cameraPosition ?: return
+        val target = pos.target ?: return
+        val update = CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder()
+                .target(target)
+                .zoom(pos.zoom)
+                .bearing(0.0)
+                .tilt(0.0)
+                .build(),
+        )
+        instance.animateCamera(update, 300)
+    }
+
     fun fitBounds(bounds: OssBounds, paddingPx: Int = 72, animate: Boolean = true) {
         pendingCamera = null
         val instance = map
@@ -273,36 +320,83 @@ class OssMapController {
 
     private fun iconFor(marker: OssMapMarker): Icon? {
         val ctx = context ?: return null
-        if (marker.label.isBlank()) {
+        if (marker.kind == OssMarkerKind.PIN && marker.label.isBlank()) {
             return runCatching { IconFactory.getInstance(ctx).defaultMarker() }.getOrNull()
         }
-        val key = "${marker.color.toString(16)}:${marker.label}"
+        val key = "${marker.kind}:${marker.color.toString(16)}:${marker.sizeDp}:${marker.label}"
         return iconCache.getOrPut(key) {
             val density = ctx.resources.displayMetrics.density
-            val size = (42f * density).roundToInt().coerceAtLeast(24)
+            val sizeDp = marker.sizeDp.coerceIn(12f, 64f)
+            val size = (sizeDp * density).roundToInt().coerceAtLeast(16)
             val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
             val cx = size / 2f
             val cy = size / 2f
-            paint.color = 0x33000000
-            canvas.drawCircle(cx, cy + density, 17f * density, paint)
-            paint.color = 0xFFFFFFFF.toInt()
-            canvas.drawCircle(cx, cy, 17f * density, paint)
             val argb = marker.color.toInt()
-            paint.color = argb
-            canvas.drawCircle(cx, cy, 14f * density, paint)
             val text = marker.label.uppercase(Locale.ROOT)
-            paint.color = readableOn(argb)
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             paint.textAlign = Paint.Align.CENTER
-            paint.textSize = when {
-                text.length <= 2 -> 13f * density
-                text.length == 3 -> 10.5f * density
-                else -> 8.5f * density
+
+            fun drawCenteredText(color: Int, textSize: Float) {
+                if (text.isEmpty()) return
+                paint.color = color
+                paint.textSize = textSize * density
+                val fm = paint.fontMetrics
+                canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, paint)
             }
-            val fm = paint.fontMetrics
-            canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, paint)
+
+            when (marker.kind) {
+                OssMarkerKind.PIN -> {
+                    paint.color = 0x33000000
+                    canvas.drawCircle(cx, cy + density, 17f * density, paint)
+                    paint.color = 0xFFFFFFFF.toInt()
+                    canvas.drawCircle(cx, cy, 17f * density, paint)
+                    paint.color = argb
+                    canvas.drawCircle(cx, cy, 14f * density, paint)
+                    val textSize = when {
+                        text.length <= 2 -> 13f
+                        text.length == 3 -> 10.5f
+                        else -> 8.5f
+                    }
+                    drawCenteredText(readableOn(argb), textSize)
+                }
+                OssMarkerKind.DOT -> {
+                    val r = sizeDp / 2f
+                    paint.color = 0xFFFFFFFF.toInt()
+                    canvas.drawCircle(cx, cy, r * density, paint)
+                    paint.color = argb
+                    canvas.drawCircle(cx, cy, (r - 1.6f).coerceAtLeast(2f) * density, paint)
+                }
+                OssMarkerKind.CIRCLE -> {
+                    val r = sizeDp / 2f
+                    paint.color = 0xFFFFFFFF.toInt()
+                    canvas.drawCircle(cx, cy, r * density, paint)
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = (r * 0.34f).coerceAtLeast(1.8f) * density
+                    paint.color = argb
+                    canvas.drawCircle(cx, cy, (r - paint.strokeWidth / density / 2f) * density, paint)
+                    paint.style = Paint.Style.FILL
+                    val textSize = sizeDp * if (text.length <= 1) 0.44f else 0.34f
+                    // Dark label on the white disc; the ring carries the line color.
+                    drawCenteredText(0xFF1D2328.toInt(), textSize)
+                }
+                OssMarkerKind.STOP -> {
+                    val r = sizeDp / 2f
+                    paint.color = 0x22000000
+                    canvas.drawCircle(cx, cy + 0.8f * density, r * density, paint)
+                    paint.color = 0xFFFFFFFF.toInt()
+                    canvas.drawCircle(cx, cy, r * density, paint)
+                    paint.color = argb
+                    canvas.drawCircle(cx, cy, (r - 1.5f).coerceAtLeast(2f) * density, paint)
+                    val textSize = sizeDp * when {
+                        text.length <= 1 -> 0.48f
+                        text.length == 2 -> 0.38f
+                        else -> 0.30f
+                    }
+                    drawCenteredText(readableOn(argb), textSize)
+                }
+            }
             IconFactory.getInstance(ctx).fromBitmap(bitmap)
         }
     }

@@ -1,0 +1,276 @@
+{
+  "roles": "offline schematic scheme",
+  "lines": [
+    {
+      "id": "1", "number": "1", "name": "Сокольническая",
+      "color": "#E42320", "textColor": "#FFFFFF", "isCircle": false,
+      "description": "Самая старая линия московского метро: соединяет северо-восток города с юго-западом через центр.",
+      "stations": [
+        {"id": "1_bulvar_rokossovskogo", "name": "Бульвар Рокоссовского", "x": 778.43, "y": 227.25, "lines": ["1", "14"], "isInterchange": true, "district": "Богородское"},
+        {"id": "1_sokolniki", "name": "Сокольники", "x": 648.69, "y": 282.42, "lines": ["1", "11"], "isInterchange": true, "district": "Сокольники"},
+        {"id": "1_komsomolskaya", "name": "Комсомольская", "x": 591.58, "y": 278.42, "lines": ["1", "5"], "isInterchange": true, "district": "Красносельский"},
+        {"id": "1_chistye_prudy", "name": "Чистые пруды", "x": 533.76, "y": 323.6, "lines": ["1", "6", "10"], "isInterchange": true, "district": "Басманный"},
+        {"id": "1_lubyanka", "name": "Лубянка", "x": 525.9, "y": 346.1, "lines": ["1", "7"], "isInterchange": true, "district": "Мещанский"},
+        {"id": "1_okhotny_ryad", "name": "Охотный Ряд", "x": 493.76, "y": 388.6, "lines": ["1", "2", "3"], "isInterchange": true, "district": "Тверской"},
+        {"id": "1_biblioteka_imeni_lenina", "name": "Библиотека имени Ленина", "x": 466.5, "y": 404, "lines": ["1", "3", "4", "9"], "isInterchange": true, "district": "Арбат"},
+        {"id": "1_kropotkinskaya", "name": "Кропоткинская", "x": 437, "y": 436, "lines": ["1"], "isInterchange": false, "district": "Хамовники"},
+        {"id": "1_park_kultury", "name": "Парк Культуры", "x": 408.42, "y": 461.58, "lines": ["1", "5"], "isInterchange": true, "district": "Хамовники"},
+        {"id": "1_vorobyovy_gory", "name": "Воробьёвы горы", "x": 397, "y": 515, "lines": ["1"], "isInterchange": false, "district": "Гагаринский"},
+        {"id": "1_universitet", "name": "Университет", "x": 388, "y": 556, "lines": ["1"], "isInterchange": false, "district": "Гагаринский"},
+        {"id": "1_yugo_zapadnaya", "name": "Юго-Западная", "x": 368, "y": 692, "lines": ["1"], "isInterchange": false, "district": "Тропарёво-Никулино"}
+      ]
+    },
+    {
+      "id": "2", "number": "2", "name": "Замоскворецкая",
+      "color": "#2DBE2C", "textColor": "#101418", "isCircle": false,
+      "description": "Диагональная линия север — юг: проходит через Тверскую, Театральную и Павелецкую, ведёт в Ховрино и Братеево.",
+      "stations": [
+        {"id": "2_khovrino", "name": "Ховрино", "x": 320, "y": 55, "lines": ["2"], "isInterchange": false, "district": "Ховрино"},
+        {"id": "2_dinamo", "name": "Динамо", "x": 420, "y": 150, "lines": ["2"], "isInterchange": false, "district": "Аэропорт"},
+        {"id": "2_belorusskaya", "name": "Белорусская", "x": 464, "y": 246.3, "lines": ["2", "5"], "isInterchange": true, "district": "Тверской"},
+        {"id": "2_mayakovskaya", "name": "Маяковская", "x": 465, "y": 283, "lines": ["2"], "isInterchange": false, "district": "Тверской"},
+        {"id": "2_tverskaya", "name": "Тверская", "x": 466, "y": 312.8, "lines": ["2", "7", "9"], "isInterchange": true, "district": "Тверской"},
+        {"id": "2_teatralnaya", "name": "Театральная", "x": 500, "y": 377.8, "lines": ["1", "2", "3"], "isInterchange": true, "district": "Тверской"},
+        {"id": "2_novokuznetskaya", "name": "Новокузнецкая", "x": 529.24, "y": 428.6, "lines": ["2", "6", "8"], "isInterchange": true, "district": "Замоскворечье"},
+        {"id": "2_paveletskaya", "name": "Павелецкая", "x": 583.78, "y": 453.78, "lines": ["2", "5"], "isInterchange": true, "district": "Замоскворечье"},
+        {"id": "2_avtozavodskaya", "name": "Автозаводская", "x": 544.74, "y": 652.72, "lines": ["2", "14"], "isInterchange": true, "district": "Даниловский"},
+        {"id": "2_kashirskaya", "name": "Каширская", "x": 554.1, "y": 687.9, "lines": ["2", "11"], "isInterchange": true, "district": "Москворечье-Сабурово"},
+        {"id": "2_tsaritsyno", "name": "Царицыно", "x": 598, "y": 716, "lines": ["2"], "isInterchange": false, "district": "Царицыно"},
+        {"id": "2_alma_atinskaya", "name": "Алма-Атинская", "x": 636, "y": 741, "lines": ["2"], "isInterchange": false, "district": "Братеево"}
+      ]
+    },
+    {
+      "id": "3", "number": "3", "name": "Арбатско-Покровская",
+      "color": "#0072BA", "textColor": "#FFFFFF", "isCircle": false,
+      "description": "Линия от Митино и Кунцева через Арбат и Площадь Революции к Измайлову и Щёлковской.",
+      "stations": [
+        {"id": "3_pyatnitskoye_shosse", "name": "Пятницкое шоссе", "x": 95, "y": 90, "lines": ["3"], "isInterchange": false, "district": "Митино"},
+        {"id": "3_mitino", "name": "Митино", "x": 108, "y": 190, "lines": ["3"], "isInterchange": false, "district": "Митино"},
+        {"id": "3_strogino", "name": "Строгино", "x": 122, "y": 285, "lines": ["3"], "isInterchange": false, "district": "Строгино"},
+        {"id": "3_kuntsevskaya", "name": "Кунцевская", "x": 135.6, "y": 385.8, "lines": ["3", "4", "11"], "isInterchange": true, "district": "Кунцево"},
+        {"id": "3_park_pobedy", "name": "Парк Победы", "x": 245.8, "y": 408.8, "lines": ["3", "8A"], "isInterchange": true, "district": "Дорогомилово"},
+        {"id": "3_kievskaya", "name": "Киевская", "x": 373.99, "y": 405.69, "lines": ["3", "4", "5"], "isInterchange": true, "district": "Дорогомилово"},
+        {"id": "3_arbatskaya", "name": "Арбатская", "x": 449.5, "y": 404, "lines": ["1", "3", "4", "9"], "isInterchange": true, "district": "Арбат"},
+        {"id": "3_ploshchad_revolyutsii", "name": "Площадь Революции", "x": 506.24, "y": 388.6, "lines": ["1", "2", "3"], "isInterchange": true, "district": "Тверской"},
+        {"id": "3_kurskaya", "name": "Курская", "x": 613.53, "y": 334.31, "lines": ["3", "5", "10"], "isInterchange": true, "district": "Басманный"},
+        {"id": "3_elektrozavodskaya", "name": "Электрозаводская", "x": 689.9, "y": 338.9, "lines": ["3", "11"], "isInterchange": true, "district": "Басманный"},
+        {"id": "3_izmaylovskaya", "name": "Измайловская", "x": 752, "y": 342, "lines": ["3"], "isInterchange": false, "district": "Измайлово"},
+        {"id": "3_shchyolkovskaya", "name": "Щёлковская", "x": 835, "y": 350, "lines": ["3"], "isInterchange": false, "district": "Северное Измайлово"}
+      ]
+    },
+    {
+      "id": "4", "number": "4", "name": "Филёвская",
+      "color": "#00A8E0", "textColor": "#101418", "isCircle": false,
+      "description": "Лёгкая линия на западе города: связывает центр с Дорогомиловом, Филями и Кунцевом.",
+      "stations": [
+        {"id": "4_aleksandrovsky_sad", "name": "Александровский сад", "x": 458, "y": 412.5, "lines": ["1", "3", "4", "9"], "isInterchange": true, "district": "Арбат"},
+        {"id": "4_smolenskaya", "name": "Смоленская", "x": 408, "y": 419, "lines": ["4"], "isInterchange": false, "district": "Арбат"},
+        {"id": "4_kievskaya", "name": "Киевская", "x": 386.47, "y": 405.69, "lines": ["3", "4", "5"], "isInterchange": true, "district": "Дорогомилово"},
+        {"id": "4_studencheskaya", "name": "Студенческая", "x": 325, "y": 448, "lines": ["4"], "isInterchange": false, "district": "Дорогомилово"},
+        {"id": "4_kutuzovskaya", "name": "Кутузовская", "x": 194.77, "y": 436.47, "lines": ["4", "14"], "isInterchange": true, "district": "Дорогомилово"},
+        {"id": "4_fili", "name": "Фили", "x": 175, "y": 421, "lines": ["4"], "isInterchange": false, "district": "Филёвский Парк"},
+        {"id": "4_pionerskaya", "name": "Пионерская", "x": 153, "y": 414, "lines": ["4"], "isInterchange": false, "district": "Филёвский Парк"},
+        {"id": "4_kuntsevskaya", "name": "Кунцевская", "x": 135.6, "y": 398.2, "lines": ["3", "4", "11"], "isInterchange": true, "district": "Кунцево"}
+      ]
+    },
+    {
+      "id": "5", "number": "5", "name": "Кольцевая",
+      "color": "#8D5B2D", "textColor": "#FFFFFF", "isCircle": true,
+      "description": "Кольцевая линия, опоясывающая центр и связывающая все радиальные направления.",
+      "stations": [
+        {"id": "5_belorusskaya", "name": "Белорусская", "x": 471.81, "y": 254.13, "lines": ["2", "5"], "isInterchange": true, "district": "Тверской"},
+        {"id": "5_prospekt_mira", "name": "Проспект Мира", "x": 528.19, "y": 254.13, "lines": ["5", "6"], "isInterchange": true, "district": "Мещанский"},
+        {"id": "5_komsomolskaya", "name": "Комсомольская", "x": 583.78, "y": 286.22, "lines": ["1", "5"], "isInterchange": true, "district": "Красносельский"},
+        {"id": "5_kurskaya", "name": "Курская", "x": 619.77, "y": 345.11, "lines": ["3", "5", "10"], "isInterchange": true, "district": "Басманный"},
+        {"id": "5_taganskaya", "name": "Таганская", "x": 613.53, "y": 405.69, "lines": ["5", "7", "8"], "isInterchange": true, "district": "Таганский"},
+        {"id": "5_paveletskaya", "name": "Павелецкая", "x": 591.58, "y": 461.58, "lines": ["2", "5"], "isInterchange": true, "district": "Замоскворечье"},
+        {"id": "5_dobryninskaya", "name": "Добрынинская", "x": 528.19, "y": 485.87, "lines": ["5", "9"], "isInterchange": true, "district": "Замоскворечье"},
+        {"id": "5_oktyabrskaya", "name": "Октябрьская", "x": 464.01, "y": 485.87, "lines": ["5", "6"], "isInterchange": true, "district": "Якиманка"},
+        {"id": "5_park_kultury", "name": "Парк Культуры", "x": 416.22, "y": 453.78, "lines": ["1", "5"], "isInterchange": true, "district": "Хамовники"},
+        {"id": "5_kievskaya", "name": "Киевская", "x": 380.23, "y": 394.89, "lines": ["3", "4", "5"], "isInterchange": true, "district": "Дорогомилово"},
+        {"id": "5_krasnopresnenskaya", "name": "Краснопресненская", "x": 376.33, "y": 341.81, "lines": ["5", "7"], "isInterchange": true, "district": "Пресненский"},
+        {"id": "5_novoslobodskaya", "name": "Новослободская", "x": 408.42, "y": 278.42, "lines": ["5", "9"], "isInterchange": true, "district": "Тверской"}
+      ]
+    },
+    {
+      "id": "6", "number": "6", "name": "Калужско-Рижская",
+      "color": "#F58220", "textColor": "#101418", "isCircle": false,
+      "description": "Линия от Медведкова через ВДНХ и центр к Ясеневу и Новоясеневской.",
+      "stations": [
+        {"id": "6_medvedkovo", "name": "Медведково", "x": 642, "y": 40, "lines": ["6"], "isInterchange": false, "district": "Северное Медведково"},
+        {"id": "6_botanichesky_sad", "name": "Ботанический сад", "x": 620.44, "y": 105.29, "lines": ["6", "14"], "isInterchange": true, "district": "Ростокино"},
+        {"id": "6_vdnh", "name": "ВДНХ", "x": 611, "y": 163, "lines": ["6"], "isInterchange": false, "district": "Останкинский"},
+        {"id": "6_rizhskaya", "name": "Рижская", "x": 611.8, "y": 226.5, "lines": ["6", "11"], "isInterchange": true, "district": "Алексеевский"},
+        {"id": "6_prospekt_mira", "name": "Проспект Мира", "x": 535.99, "y": 246.33, "lines": ["5", "6"], "isInterchange": true, "district": "Мещанский"},
+        {"id": "6_turgenevskaya", "name": "Тургеневская", "x": 540, "y": 312.8, "lines": ["1", "6", "10"], "isInterchange": true, "district": "Басманный"},
+        {"id": "6_kitay_gorod", "name": "Китай-город", "x": 542, "y": 377.5, "lines": ["6", "7"], "isInterchange": true, "district": "Тверской"},
+        {"id": "6_tretyakovskaya", "name": "Третьяковская", "x": 516.76, "y": 428.6, "lines": ["2", "6", "8"], "isInterchange": true, "district": "Замоскворечье"},
+        {"id": "6_oktyabrskaya", "name": "Октябрьская", "x": 471.81, "y": 493.67, "lines": ["5", "6"], "isInterchange": true, "district": "Якиманка"},
+        {"id": "6_leninsky_prospekt", "name": "Ленинский проспект", "x": 438, "y": 538, "lines": ["6"], "isInterchange": false, "district": "Гагаринский"},
+        {"id": "6_kaluzhskaya", "name": "Калужская", "x": 418, "y": 668, "lines": ["6"], "isInterchange": false, "district": "Обручевский"},
+        {"id": "6_novoyasenevskaya", "name": "Новоясеневская", "x": 396, "y": 734, "lines": ["6"], "isInterchange": false, "district": "Ясенево"}
+      ]
+    },
+    {
+      "id": "7", "number": "7", "name": "Таганско-Краснопресненская",
+      "color": "#B61D8E", "textColor": "#FFFFFF", "isCircle": false,
+      "description": "Диагональ северо-запад — юго-восток: от Планерной через Таганку к Выхину и Котельникам.",
+      "stations": [
+        {"id": "7_planernaya", "name": "Планерная", "x": 215, "y": 38, "lines": ["7"], "isInterchange": false, "district": "Северное Тушино"},
+        {"id": "7_skhodnenskaya", "name": "Сходненская", "x": 250, "y": 108, "lines": ["7"], "isInterchange": false, "district": "Южное Тушино"},
+        {"id": "7_oktyabrskoe_pole", "name": "Октябрьское Поле", "x": 322, "y": 232, "lines": ["7"], "isInterchange": false, "district": "Щукино"},
+        {"id": "7_barrikadnaya", "name": "Баррикадная", "x": 384.13, "y": 334.01, "lines": ["5", "7"], "isInterchange": true, "district": "Пресненский"},
+        {"id": "7_pushkinskaya", "name": "Пушкинская", "x": 472.24, "y": 323.6, "lines": ["2", "7", "9"], "isInterchange": true, "district": "Тверской"},
+        {"id": "7_kuznetsky_most", "name": "Кузнецкий Мост", "x": 518.1, "y": 353.9, "lines": ["1", "7"], "isInterchange": true, "district": "Мещанский"},
+        {"id": "7_kitay_gorod", "name": "Китай-город", "x": 542, "y": 388.5, "lines": ["6", "7"], "isInterchange": true, "district": "Тверской"},
+        {"id": "7_taganskaya", "name": "Таганская", "x": 626.01, "y": 405.69, "lines": ["5", "7", "8"], "isInterchange": true, "district": "Таганский"},
+        {"id": "7_tekstilshchiki", "name": "Текстильщики", "x": 636.1, "y": 620.1, "lines": ["7", "11"], "isInterchange": true, "district": "Текстильщики"},
+        {"id": "7_kuzminki", "name": "Кузьминки", "x": 720, "y": 628, "lines": ["7"], "isInterchange": false, "district": "Кузьминки"},
+        {"id": "7_vykhino", "name": "Выхино", "x": 785, "y": 640, "lines": ["7"], "isInterchange": false, "district": "Выхино-Жулебино"},
+        {"id": "7_kotelniki", "name": "Котельники", "x": 850, "y": 650, "lines": ["7"], "isInterchange": false, "district": "Котельники"}
+      ]
+    },
+    {
+      "id": "8", "number": "8", "name": "Калининская",
+      "color": "#FFD600", "textColor": "#101418", "isCircle": false,
+      "description": "Восточная линия от Третьяковской через Авиамоторную к Новогирееву и Новокосину.",
+      "stations": [
+        {"id": "8_tretyakovskaya", "name": "Третьяковская", "x": 523, "y": 417.8, "lines": ["2", "6", "8"], "isInterchange": true, "district": "Замоскворечье"},
+        {"id": "8_marksistskaya", "name": "Марксистская", "x": 619.77, "y": 394.89, "lines": ["5", "7", "8"], "isInterchange": true, "district": "Таганский"},
+        {"id": "8_ploshchad_ilyicha", "name": "Площадь Ильича", "x": 661.9, "y": 416.9, "lines": ["8", "10"], "isInterchange": true, "district": "Таганский"},
+        {"id": "8_aviamotornaya", "name": "Авиамоторная", "x": 697, "y": 431, "lines": ["8", "11"], "isInterchange": true, "district": "Нижегородский"},
+        {"id": "8_shosse_entuziastov", "name": "Шоссе Энтузиастов", "x": 818.37, "y": 409.73, "lines": ["8", "14"], "isInterchange": true, "district": "Соколиная Гора"},
+        {"id": "8_novogireevo", "name": "Новогиреево", "x": 885, "y": 419, "lines": ["8"], "isInterchange": false, "district": "Новогиреево"},
+        {"id": "8_perovo", "name": "Перово", "x": 925, "y": 426, "lines": ["8"], "isInterchange": false, "district": "Перово"},
+        {"id": "8_novokosino", "name": "Новокосино", "x": 962, "y": 434, "lines": ["8"], "isInterchange": false, "district": "Новокосино"}
+      ]
+    },
+    {
+      "id": "8A", "number": "8А", "name": "Солнцевская",
+      "color": "#F2B705", "textColor": "#101418", "isCircle": false,
+      "description": "Солнцевская линия: от Делового центра через Парк Победы и Мичуринский проспект к аэропорту Внуково.",
+      "stations": [
+        {"id": "8A_delovoy_tsentr", "name": "Деловой центр", "x": 194.22, "y": 322.33, "lines": ["8A", "14"], "isInterchange": true, "district": "Пресненский"},
+        {"id": "8A_park_pobedy", "name": "Парк Победы", "x": 254.2, "y": 415.2, "lines": ["3", "8A"], "isInterchange": true, "district": "Дорогомилово"},
+        {"id": "8A_minskaya", "name": "Минская", "x": 272, "y": 462, "lines": ["8A"], "isInterchange": false, "district": "Дорогомилово"},
+        {"id": "8A_lomonosovsky_prospekt", "name": "Ломоносовский проспект", "x": 286, "y": 496, "lines": ["8A"], "isInterchange": false, "district": "Раменки"},
+        {"id": "8A_ramenki", "name": "Раменки", "x": 299, "y": 526, "lines": ["8A"], "isInterchange": false, "district": "Раменки"},
+        {"id": "8A_michurinsky_prospekt", "name": "Мичуринский проспект", "x": 340, "y": 617.7, "lines": ["8A", "11"], "isInterchange": true, "district": "Раменки"},
+        {"id": "8A_ozernaya", "name": "Озёрная", "x": 320, "y": 646, "lines": ["8A"], "isInterchange": false, "district": "Очаково-Матвеевское"},
+        {"id": "8A_govorovo", "name": "Говорово", "x": 305, "y": 664, "lines": ["8A"], "isInterchange": false, "district": "Очаково-Матвеевское"},
+        {"id": "8A_solntsevo", "name": "Солнцево", "x": 289, "y": 682, "lines": ["8A"], "isInterchange": false, "district": "Солнцево"},
+        {"id": "8A_borovskoye_shosse", "name": "Боровское шоссе", "x": 274, "y": 699, "lines": ["8A"], "isInterchange": false, "district": "Ново-Переделкино"},
+        {"id": "8A_novoperedelkino", "name": "Новопеределкино", "x": 259, "y": 717, "lines": ["8A"], "isInterchange": false, "district": "Ново-Переделкино"},
+        {"id": "8A_aeroport_vnukovo", "name": "Аэропорт Внуково", "x": 243, "y": 737, "lines": ["8A"], "isInterchange": false, "district": "Внуково"}
+      ]
+    },
+    {
+      "id": "9", "number": "9", "name": "Серпуховско-Тимирязевская",
+      "color": "#8A8F99", "textColor": "#101418", "isCircle": false,
+      "description": "Северо-южная линия от Алтуфьева через Савёловскую и Серпуховскую к Бульвару Дмитрия Донского.",
+      "stations": [
+        {"id": "9_altufevo", "name": "Алтуфьево", "x": 385, "y": 38, "lines": ["9"], "isInterchange": false, "district": "Алтуфьевский"},
+        {"id": "9_vladykino", "name": "Владыкино", "x": 433.16, "y": 90.74, "lines": ["9", "14"], "isInterchange": true, "district": "Отрадное"},
+        {"id": "9_petrovsko_razumovskaya", "name": "Петровско-Разумовская", "x": 464.1, "y": 114.1, "lines": ["9", "10"], "isInterchange": true, "district": "Тимирязевский"},
+        {"id": "9_savyolovskaya", "name": "Савёловская", "x": 495, "y": 153.5, "lines": ["9", "11"], "isInterchange": true, "district": "Бутырский"},
+        {"id": "9_mendeleevskaya", "name": "Менделеевская", "x": 416.22, "y": 286.22, "lines": ["5", "9"], "isInterchange": true, "district": "Тверской"},
+        {"id": "9_chekhovskaya", "name": "Чеховская", "x": 459.76, "y": 323.6, "lines": ["2", "7", "9"], "isInterchange": true, "district": "Тверской"},
+        {"id": "9_borovitskaya", "name": "Боровицкая", "x": 458, "y": 395.5, "lines": ["1", "3", "4", "9"], "isInterchange": true, "district": "Арбат"},
+        {"id": "9_serpukhovskaya", "name": "Серпуховская", "x": 535.99, "y": 493.67, "lines": ["5", "9"], "isInterchange": true, "district": "Замоскворечье"},
+        {"id": "9_sevastopolskaya", "name": "Севастопольская", "x": 508.1, "y": 664.1, "lines": ["9"], "isInterchange": false, "district": "Зюзино"},
+        {"id": "9_chertanovskaya", "name": "Чертановская", "x": 526, "y": 706, "lines": ["9"], "isInterchange": false, "district": "Чертаново Северное"},
+        {"id": "9_prazhskaya", "name": "Пражская", "x": 541, "y": 727, "lines": ["9"], "isInterchange": false, "district": "Чертаново Южное"},
+        {"id": "9_bulvar_dmitriya_donskogo", "name": "Бульвар Дмитрия Донского", "x": 557, "y": 745, "lines": ["9"], "isInterchange": false, "district": "Чертаново Южное"}
+      ]
+    },
+    {
+      "id": "10", "number": "10", "name": "Люблинско-Дмитровская",
+      "color": "#A2D045", "textColor": "#101418", "isCircle": false,
+      "description": "Линия от Селигерской через Марьину Рощу и Чкаловскую к Люблину и Зябликову.",
+      "stations": [
+        {"id": "10_seligerskaya", "name": "Селигерская", "x": 448, "y": 42, "lines": ["10"], "isInterchange": false, "district": "Дмитровский"},
+        {"id": "10_petrovsko_razumovskaya", "name": "Петровско-Разумовская", "x": 471.9, "y": 121.9, "lines": ["9", "10"], "isInterchange": true, "district": "Тимирязевский"},
+        {"id": "10_maryina_roshcha", "name": "Марьина Роща", "x": 575.25, "y": 183.24, "lines": ["10", "11"], "isInterchange": true, "district": "Марьина Роща"},
+        {"id": "10_dostoevskaya", "name": "Достоевская", "x": 560, "y": 246, "lines": ["10"], "isInterchange": false, "district": "Тверской"},
+        {"id": "10_trubnaya", "name": "Трубная", "x": 553, "y": 285, "lines": ["10"], "isInterchange": false, "district": "Мещанский"},
+        {"id": "10_sretensky_bulvar", "name": "Сретенский бульвар", "x": 546.24, "y": 323.6, "lines": ["1", "6", "10"], "isInterchange": true, "district": "Красносельский"},
+        {"id": "10_chkalovskaya", "name": "Чкаловская", "x": 626.01, "y": 334.31, "lines": ["3", "5", "10"], "isInterchange": true, "district": "Басманный"},
+        {"id": "10_rimskaya", "name": "Римская", "x": 654.1, "y": 409.1, "lines": ["8", "10"], "isInterchange": true, "district": "Таганский"},
+        {"id": "10_dubrovka", "name": "Дубровка", "x": 655, "y": 535, "lines": ["10"], "isInterchange": false, "district": "Южнопортовый"},
+        {"id": "10_pechatniki", "name": "Печатники", "x": 600, "y": 654, "lines": ["10"], "isInterchange": false, "district": "Печатники"},
+        {"id": "10_lyublino", "name": "Люблино", "x": 680, "y": 692, "lines": ["10"], "isInterchange": false, "district": "Люблино"},
+        {"id": "10_zyablikovo", "name": "Зябликово", "x": 770, "y": 712, "lines": ["10"], "isInterchange": false, "district": "Зябликово"}
+      ]
+    },
+    {
+      "id": "11", "number": "11", "name": "Большая кольцевая",
+      "color": "#00A99D", "textColor": "#101418", "isCircle": true,
+      "description": "Большая кольцевая линия — крупнейшая петля метро, связывающая почти все радиальные направления.",
+      "stations": [
+        {"id": "11_kuntsevskaya", "name": "Кунцевская", "x": 124.8, "y": 392, "lines": ["3", "4", "11"], "isInterchange": true, "district": "Кунцево"},
+        {"id": "11_khoroshyovskaya", "name": "Хорошёвская", "x": 317.49, "y": 147.93, "lines": ["11", "14"], "isInterchange": true, "district": "Хорошёвский"},
+        {"id": "11_savyolovskaya", "name": "Савёловская", "x": 495, "y": 142.5, "lines": ["9", "11"], "isInterchange": true, "district": "Бутырский"},
+        {"id": "11_maryina_roshcha", "name": "Марьина Роща", "x": 580.75, "y": 192.76, "lines": ["10", "11"], "isInterchange": true, "district": "Марьина Роща"},
+        {"id": "11_rizhskaya", "name": "Рижская", "x": 620.2, "y": 233.5, "lines": ["6", "11"], "isInterchange": true, "district": "Алексеевский"},
+        {"id": "11_sokolniki", "name": "Сокольники", "x": 659.31, "y": 279.58, "lines": ["1", "11"], "isInterchange": true, "district": "Сокольники"},
+        {"id": "11_elektrozavodskaya", "name": "Электрозаводская", "x": 682.1, "y": 331.1, "lines": ["3", "11"], "isInterchange": true, "district": "Басманный"},
+        {"id": "11_aviamotornaya", "name": "Авиамоторная", "x": 699.5, "y": 419, "lines": ["8", "11"], "isInterchange": true, "district": "Нижегородский"},
+        {"id": "11_nizhegorodskaya", "name": "Нижегородская", "x": 716.49, "y": 569.85, "lines": ["11", "14", "15"], "isInterchange": true, "district": "Нижегородский"},
+        {"id": "11_tekstilshchiki", "name": "Текстильщики", "x": 643.9, "y": 627.9, "lines": ["7", "11"], "isInterchange": true, "district": "Текстильщики"},
+        {"id": "11_kashirskaya", "name": "Каширская", "x": 561.9, "y": 680.1, "lines": ["2", "11"], "isInterchange": true, "district": "Москворечье-Сабурово"},
+        {"id": "11_michurinsky_prospekt", "name": "Мичуринский проспект", "x": 332, "y": 610.3, "lines": ["8A", "11"], "isInterchange": true, "district": "Раменки"}
+      ]
+    },
+    {
+      "id": "14", "number": "14", "name": "Московское центральное кольцо",
+      "color": "#D6002F", "textColor": "#FFFFFF", "isCircle": true,
+      "description": "Московское центральное кольцо — наземная окружность вокруг центра с удобными пересадками на метро.",
+      "stations": [
+        {"id": "14_shosse_entuziastov", "name": "Шоссе Энтузиастов", "x": 807.48, "y": 408.2, "lines": ["8", "14"], "isInterchange": true, "district": "Соколиная Гора"},
+        {"id": "14_nizhegorodskaya", "name": "Нижегородская", "x": 728.54, "y": 573.08, "lines": ["11", "14", "15"], "isInterchange": true, "district": "Нижегородский"},
+        {"id": "14_avtozavodskaya", "name": "Автозаводская", "x": 543.21, "y": 641.83, "lines": ["2", "14"], "isInterchange": true, "district": "Даниловский"},
+        {"id": "14_ploshchad_gagarina", "name": "Площадь Гагарина", "x": 445.13, "y": 645.73, "lines": ["14"], "isInterchange": false, "district": "Гагаринский"},
+        {"id": "14_luzhniki", "name": "Лужники", "x": 276.56, "y": 567.99, "lines": ["14"], "isInterchange": false, "district": "Хамовники"},
+        {"id": "14_kutuzovskaya", "name": "Кутузовская", "x": 194.77, "y": 448.47, "lines": ["4", "14"], "isInterchange": true, "district": "Дорогомилово"},
+        {"id": "14_delovoy_tsentr", "name": "Деловой центр", "x": 183.38, "y": 320.42, "lines": ["8A", "14"], "isInterchange": true, "district": "Пресненский"},
+        {"id": "14_shelepikha", "name": "Шелепиха", "x": 232.02, "y": 221.62, "lines": ["14"], "isInterchange": false, "district": "Пресненский"},
+        {"id": "14_khoroshyovo", "name": "Хорошёво", "x": 311.03, "y": 139.03, "lines": ["11", "14"], "isInterchange": true, "district": "Хорошёвский"},
+        {"id": "14_vladykino", "name": "Владыкино", "x": 435.44, "y": 101.5, "lines": ["9", "14"], "isInterchange": true, "district": "Отрадное"},
+        {"id": "14_botanichesky_sad", "name": "Ботанический сад", "x": 616.32, "y": 115.49, "lines": ["6", "14"], "isInterchange": true, "district": "Ростокино"},
+        {"id": "14_bulvar_rokossovskogo", "name": "Бульвар Рокоссовского", "x": 768.9, "y": 232.75, "lines": ["1", "14"], "isInterchange": true, "district": "Богородское"}
+      ]
+    },
+    {
+      "id": "15", "number": "15", "name": "Некрасовская",
+      "color": "#DE64A1", "textColor": "#101418", "isCircle": false,
+      "description": "Некрасовская линия: от Нижегородской через Косино к Некрасовке на юго-востоке Москвы.",
+      "stations": [
+        {"id": "15_nizhegorodskaya", "name": "Нижегородская", "x": 725.31, "y": 561.04, "lines": ["11", "14", "15"], "isInterchange": true, "district": "Нижегородский"},
+        {"id": "15_stakhanovskaya", "name": "Стахановская", "x": 786, "y": 566, "lines": ["15"], "isInterchange": false, "district": "Рязанский"},
+        {"id": "15_okskaya", "name": "Окская", "x": 831, "y": 573, "lines": ["15"], "isInterchange": false, "district": "Рязанский"},
+        {"id": "15_yugo_vostochnaya", "name": "Юго-Восточная", "x": 874, "y": 584, "lines": ["15"], "isInterchange": false, "district": "Выхино-Жулебино"},
+        {"id": "15_kosino", "name": "Косино", "x": 911, "y": 602, "lines": ["15"], "isInterchange": false, "district": "Косино-Ухтомский"},
+        {"id": "15_ulitsa_dmitrievskogo", "name": "Улица Дмитриевского", "x": 940, "y": 622, "lines": ["15"], "isInterchange": false, "district": "Косино-Ухтомский"},
+        {"id": "15_lukhmanovskaya", "name": "Лухмановская", "x": 964, "y": 641, "lines": ["15"], "isInterchange": false, "district": "Некрасовка"},
+        {"id": "15_nekrasovka", "name": "Некрасовка", "x": 982, "y": 659, "lines": ["15"], "isInterchange": false, "district": "Некрасовка"}
+      ]
+    }
+  ],
+  "summaries": [
+    {"id": "1", "number": "1", "name": "Сокольническая", "color": "#E42320", "stationCount": 12, "firstTrain": "05:30", "lastTrain": "01:00", "intervalSeconds": 90, "description": "Самая старая линия московского метро: соединяет северо-восток города с юго-западом через центр."},
+    {"id": "2", "number": "2", "name": "Замоскворецкая", "color": "#2DBE2C", "stationCount": 12, "firstTrain": "05:35", "lastTrain": "01:00", "intervalSeconds": 100, "description": "Диагональная линия север — юг: проходит через Тверскую, Театральную и Павелецкую, ведёт в Ховрино и Братеево."},
+    {"id": "3", "number": "3", "name": "Арбатско-Покровская", "color": "#0072BA", "stationCount": 12, "firstTrain": "05:30", "lastTrain": "01:00", "intervalSeconds": 105, "description": "Линия от Митино и Кунцева через Арбат и Площадь Революции к Измайлову и Щёлковской."},
+    {"id": "4", "number": "4", "name": "Филёвская", "color": "#00A8E0", "stationCount": 8, "firstTrain": "05:45", "lastTrain": "01:05", "intervalSeconds": 150, "description": "Лёгкая линия на западе города: связывает центр с Дорогомиловом, Филями и Кунцевом."},
+    {"id": "5", "number": "5", "name": "Кольцевая", "color": "#8D5B2D", "stationCount": 12, "firstTrain": "05:30", "lastTrain": "01:05", "intervalSeconds": 120, "description": "Кольцевая линия, опоясывающая центр и связывающая все радиальные направления."},
+    {"id": "6", "number": "6", "name": "Калужско-Рижская", "color": "#F58220", "stationCount": 12, "firstTrain": "05:35", "lastTrain": "01:00", "intervalSeconds": 110, "description": "Линия от Медведкова через ВДНХ и центр к Ясеневу и Новоясеневской."},
+    {"id": "7", "number": "7", "name": "Таганско-Краснопресненская", "color": "#B61D8E", "stationCount": 12, "firstTrain": "05:30", "lastTrain": "01:00", "intervalSeconds": 95, "description": "Диагональ северо-запад — юго-восток: от Планерной через Таганку к Выхину и Котельникам."},
+    {"id": "8", "number": "8", "name": "Калининская", "color": "#FFD600", "stationCount": 8, "firstTrain": "05:45", "lastTrain": "01:00", "intervalSeconds": 130, "description": "Восточная линия от Третьяковской через Авиамоторную к Новогирееву и Новокосину."},
+    {"id": "8A", "number": "8А", "name": "Солнцевская", "color": "#F2B705", "stationCount": 12, "firstTrain": "05:40", "lastTrain": "01:00", "intervalSeconds": 140, "description": "Солнцевская линия: от Делового центра через Парк Победы и Мичуринский проспект к аэропорту Внуково."},
+    {"id": "9", "number": "9", "name": "Серпуховско-Тимирязевская", "color": "#8A8F99", "stationCount": 12, "firstTrain": "05:30", "lastTrain": "01:00", "intervalSeconds": 100, "description": "Северо-южная линия от Алтуфьева через Савёловскую и Серпуховскую к Бульвару Дмитрия Донского."},
+    {"id": "10", "number": "10", "name": "Люблинско-Дмитровская", "color": "#A2D045", "stationCount": 12, "firstTrain": "05:35", "lastTrain": "01:00", "intervalSeconds": 115, "description": "Линия от Селигерской через Марьину Рощу и Чкаловскую к Люблину и Зябликову."},
+    {"id": "11", "number": "11", "name": "Большая кольцевая", "color": "#00A99D", "stationCount": 12, "firstTrain": "05:30", "lastTrain": "01:00", "intervalSeconds": 120, "description": "Большая кольцевая линия — крупнейшая петля метро, связывающая почти все радиальные направления."},
+    {"id": "14", "number": "14", "name": "Московское центральное кольцо", "color": "#D6002F", "stationCount": 12, "firstTrain": "05:30", "lastTrain": "01:00", "intervalSeconds": 150, "description": "Московское центральное кольцо — наземная окружность вокруг центра с удобными пересадками на метро."},
+    {"id": "15", "number": "15", "name": "Некрасовская", "color": "#DE64A1", "stationCount": 8, "firstTrain": "05:40", "lastTrain": "01:00", "intervalSeconds": 160, "description": "Некрасовская линия: от Нижегородской через Косино к Некрасовке на юго-востоке Москвы."}
+  ],
+  "interchangeNames": ["Охотный Ряд — Театральная — Площадь Революции", "Библиотека имени Ленина — Арбатская — Александровский сад — Боровицкая", "Тверская — Пушкинская — Чеховская", "Чистые пруды — Тургеневская — Сретенский бульвар", "Лубянка — Кузнецкий Мост", "Китай-город", "Курская — Чкаловская", "Таганская — Марксистская", "Третьяковская — Новокузнецкая", "Киевская", "Павелецкая", "Комсомольская", "Кунцевская", "Нижегородская"]
+}

@@ -1,0 +1,36 @@
+# Android / Gradle
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+.cxx/
+.externalNativeBuild/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.kotlin/
+
+# Node (theme & token generator)
+tools/node_modules/
+npm-debug.log*
+
+# macOS / Xcode (for the future iOS port)
+.DS_Store
+ios/.build/
+ios/build/
+ios/DerivedData/
+ios/*.xcodeproj/xcuserdata/
+ios/*.xcworkspace/xcuserdata/
+*.xcuserstate
+
+# Misc
+*.log
+*.hprof
+.kotlin/

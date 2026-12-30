@@ -1,0 +1,14 @@
+{
+  "name": "sputnik-maps-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generates Material 3 Expressive color schemes and design tokens for Sputnik Maps (Android + iOS foundation).",
+  "type": "module",
+  "scripts": {
+    "themes": "node generate-themes.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@material/material-color-utilities": "0.2.7"
+  }
+}

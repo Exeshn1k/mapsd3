@@ -1,5 +1,6 @@
 package com.mapsd3.ui.yandex
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -89,6 +90,12 @@ fun OnlineMapScreen(
     var showTraffic by rememberSaveable { mutableStateOf(vm.trafficOnMap) }
     var pendingLocationFocus by remember { mutableStateOf(false) }
 
+    // Back closes an open place/city card first, before walking the tab history.
+    BackHandler(enabled = selectedPlace != null || selectedCity != null) {
+        selectedPlace = null
+        selectedCity = null
+    }
+
     val night = when (vm.mapStyle) {
         MapStyleMode.CITY -> false
         MapStyleMode.NIGHT -> true
@@ -161,19 +168,23 @@ fun OnlineMapScreen(
             showTraffic = showTraffic,
             nightMode = night,
             accentColor = accent,
-            // Keep the built-in Yandex logo/copyright visible between the city chips and the bottom card.
+            // Built-in MapKit logo/copyright sits in the free bottom-left corner above the navigation bar.
             logoPosition = MapLogoPosition(
                 horizontal = HorizontalAlignment.LEFT,
-                vertical = VerticalAlignment.TOP,
+                vertical = VerticalAlignment.BOTTOM,
                 horizontalPaddingDp = 16,
-                verticalPaddingDp = 210,
+                verticalPaddingDp = 12,
             ),
             onMarkerTap = { id ->
                 if (id.startsWith("place:")) {
                     // Keep the place card open; tapping the marker again is harmless.
                 }
             },
-            onMapTap = { },
+            onMapTap = {
+                // Tapping empty map dismisses the place/city card so the map stays unobstructed.
+                selectedPlace = null
+                selectedCity = null
+            },
         )
 
         Column(
@@ -317,55 +328,57 @@ fun OnlineMapScreen(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            AnimatedContent(
-                targetState = when {
-                    selectedPlace != null -> "place:${selectedPlace?.id}"
-                    selectedCity != null -> "city:${selectedCity?.name}"
-                    else -> "hint"
-                },
-                transitionSpec = {
-                    (slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 3 } + fadeIn()) togetherWith
-                        (slideOutVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 4 } + fadeOut())
-                },
-                label = "onlineMapBottomCard",
-            ) { key ->
-                when {
-                    key.startsWith("place:") && selectedPlace != null -> OnlinePlaceCard(
-                        place = selectedPlace!!,
-                        accent = accent,
-                        onRoute = {
-                            val place = selectedPlace ?: return@OnlinePlaceCard
-                            vm.openOnlineRoute(
-                                OnlineEndpoint(
-                                    id = place.id,
-                                    name = place.name,
-                                    address = place.address,
-                                    point = place.point,
-                                ),
-                            )
-                        },
-                        onClose = { selectedPlace = null },
-                    )
-                    key.startsWith("city:") && selectedCity != null -> OnlineCityCard(
-                        city = selectedCity!!,
-                        onRoute = {
-                            selectedCity?.let { city ->
-                                vm.openOnlineRoute(city.toOnlineEndpoint())
-                            }
-                        },
-                        onSearchHere = {
-                            initialSearchQuery = "${selectedCity?.name.orEmpty()} достопримечательности".trim()
-                            searchOpen = true
-                        },
-                        onClose = { selectedCity = null },
-                    )
-                    else -> OnlineHintCard()
+        if (selectedPlace != null || selectedCity != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                AnimatedContent(
+                    targetState = when {
+                        selectedPlace != null -> "place:${selectedPlace?.id}"
+                        selectedCity != null -> "city:${selectedCity?.name}"
+                        else -> "none"
+                    },
+                    transitionSpec = {
+                        (slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 3 } + fadeIn()) togetherWith
+                            (slideOutVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 4 } + fadeOut())
+                    },
+                    label = "onlineMapBottomCard",
+                ) { key ->
+                    when {
+                        key.startsWith("place:") && selectedPlace != null -> OnlinePlaceCard(
+                            place = selectedPlace!!,
+                            accent = accent,
+                            onRoute = {
+                                val place = selectedPlace ?: return@OnlinePlaceCard
+                                vm.openOnlineRoute(
+                                    OnlineEndpoint(
+                                        id = place.id,
+                                        name = place.name,
+                                        address = place.address,
+                                        point = place.point,
+                                    ),
+                                )
+                            },
+                            onClose = { selectedPlace = null },
+                        )
+                        key.startsWith("city:") && selectedCity != null -> OnlineCityCard(
+                            city = selectedCity!!,
+                            onRoute = {
+                                selectedCity?.let { city ->
+                                    vm.openOnlineRoute(city.toOnlineEndpoint())
+                                }
+                            },
+                            onSearchHere = {
+                                initialSearchQuery = "${selectedCity?.name.orEmpty()} достопримечательности".trim()
+                                searchOpen = true
+                            },
+                            onClose = { selectedCity = null },
+                        )
+                        else -> Unit
+                    }
                 }
             }
         }
@@ -621,57 +634,6 @@ private fun OnlineCityCard(
                         Text("Искать", style = MaterialTheme.typography.titleSmallEmphasized)
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OnlineHintCard() {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = scheme.surfaceContainerLow.copy(alpha = 0.97f),
-        contentColor = scheme.onSurface,
-        shadowElevation = 8.dp,
-        tonalElevation = 1.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = scheme.primaryContainer,
-                contentColor = scheme.onPrimaryContainer,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(24.dp))
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Онлайн-карта России", style = MaterialTheme.typography.titleMediumEmphasized)
-                Text(
-                    "Найдите город, адрес или место и постройте маршрут по данным Яндекс Карт",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = scheme.surfaceContainerLowest,
-                contentColor = scheme.onSurfaceVariant,
-            ) {
-                Text(
-                    "Яндекс",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                )
             }
         }
     }

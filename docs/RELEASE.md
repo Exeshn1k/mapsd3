@@ -6,12 +6,12 @@
 
 | Параметр | Значение |
 | --- | --- |
-| Версия | `1.1.0` (`versionName = "1.1.0"`) |
-| `versionCode` | `2` |
+| Версия | `1.2.0` (`versionName = "1.2.0"`) — тестовая сборка |
+| `versionCode` | `3` |
 | `applicationId` / `namespace` | `com.mapsd3` |
-| Тег | `v1.1.0` |
-| GitHub Release | <https://github.com/Exeshn1k/mapsd3/releases/tag/v1.1.0> |
-| Release notes | [`releases/v1.1.0.md`](releases/v1.1.0.md) |
+| Тег | `v1.2.0` |
+| GitHub Release | <https://github.com/Exeshn1k/mapsd3/releases/tag/v1.2.0> |
+| Release notes | [`releases/v1.2.0.md`](releases/v1.2.0.md) |
 | minSdk / targetSdk / compileSdk | 26 / 37 / 37.2 |
 | Онлайн-карты | `com.yandex.android:maps.mobile:4.45.0-full` (Maven Central), ключ `MAPKIT_API_KEY` при сборке |
 | R8 | `isMinifyEnabled = true`, `isShrinkResources = true` (keep-правила MapKit из AAR) |
@@ -25,14 +25,14 @@
 
 | Файл | Размер | SHA-256 |
 | --- | --- | --- |
-| `mapsd3-1.1.0.apk` | 143 399 314 Б | `1d3e44af1355449f0d13b11cb424d06a2fddc21c1bc898120024e8ecc4075cf8` |
-| `mapsd3-1.1.0.aab` | 65 807 742 Б | `87b32fee4c1fb4c341b1acd7f758d2680b17096f38476aa3de0895484899c2b4` |
-| `mapping-1.1.0.zip` | 3 348 638 Б | `d118314f23e449a55846fae20c45c1d7e70ba1cf687d5a7c175957d0f5d47ef9` |
+| `mapsd3-1.2.0.apk` | 143 425 986 Б | `39a5c21efad707c19675a04ccd88622e500b61df0f55eb05d7b455422d1307cf` |
+| `mapsd3-1.2.0.aab` | 65 850 575 Б | `cdf2ff113c59642db685c1d12509fadc8c0dd6253e81d5b1a1a6f497ade41f4c` |
+| `mapping-1.2.0.zip` | 3 355 123 Б | `f7b43eb6745b584d631d787ff7b0fb7eac5f128c0fa143e0858d09ef9235f70a` |
 | `SHA256SUMS.txt` | — | содержит суммы трёх файлов выше |
 
-`mapping-1.1.0.zip` — R8 mapping для расшифровки стектрейсов релизной сборки (не нужен для установки). APK universal: содержит нативные библиотеки MapKit (`libmaps-mobile.so`) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, поэтому весит ≈ 143 МБ (136,8 МиБ); AAB меньше (≈ 62,8 МиБ) за счёт split по ABI.
+`mapping-1.2.0.zip` — R8 mapping для расшифровки стектрейсов релизной сборки (не нужен для установки). APK universal: содержит нативные библиотеки MapKit (`libmaps-mobile.so`) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, поэтому весит ≈ 143 МБ (136,8 МиБ); AAB меньше (≈ 62,8 МиБ) за счёт split по ABI. В 1.2.0 добавлены реальные API транспорта и метро (`docs/TRANSPORT_DATA.md`), поэтому размер может незначительно отличаться от 1.1.0.
 
-> Если после финальной пересборки размеры или хеши изменились, обновите таблицу выше, `SHA256SUMS.txt` и [`releases/v1.1.0.md`](releases/v1.1.0.md).
+> Если после финальной пересборки размеры или хеши изменились, обновите таблицу выше, `SHA256SUMS.txt` и [`releases/v1.2.0.md`](releases/v1.2.0.md).
 
 ## Ключ MapKit при сборке
 
@@ -54,7 +54,7 @@ MAPKIT_API_KEY=ваш_ключ_MapKit
 $env:MAPKIT_API_KEY = "ваш_ключ_MapKit"
 ```
 
-**Без ключа** (`MAPKIT_API_KEY` пуст или не задан) приложение собирается и работает в офлайн-режиме: `MapKitFactory.setApiKey/initialize` не вызываются, «Карта» и «Маршрут» показывают офлайн-экраны, переключатель «Яндекс Карты (онлайн)» в настройках неактивен. **В CI ключа нет** — GitHub Actions собирает офлайн-вариант (тесты, debug APK, проверка unsigned release-сборки). Релизные APK/AAB 1.1.0 собраны локально с ключом.
+**Без ключа** (`MAPKIT_API_KEY` пуст или не задан) приложение собирается и работает в офлайн-режиме: `MapKitFactory.setApiKey/initialize` не вызываются, «Карта» и «Маршрут» показывают офлайн-экраны, переключатель «Яндекс Карты (онлайн)» в настройках неактивен. **В CI ключа нет** — GitHub Actions собирает офлайн-вариант (тесты, debug APK, проверка unsigned release-сборки). Релизные APK/AAB 1.2.0 собраны локально с ключом; транспортные API (ORGP СПб, Московский транспорт, MosMetro) работают без ключа MapKit.
 
 ## Ключ подписи
 

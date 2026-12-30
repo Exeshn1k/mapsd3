@@ -1,14 +1,14 @@
 package com.mapsd3.data
 
 /**
- * Станция метро на условной схеме.
+ * Станция метро на схеме (географические координаты, спроецированные в canvas 1000 x 760).
  *
- * Координаты [x] и [y] заданы в условной схеме 0..1000 по X и 0..760 по Y.
- * Пересадочный узел представлен несколькими станциями разных линий (по одной на линию),
- * расположенными на расстоянии 10–20 единиц друг от друга; у них одинаковый набор [lines].
+ * [apiId] — числовой id станции в официальной схеме MosMetro (prodapp.mosmetro.ru/api/schema/v1.0);
+ * по нему загружаются ближайшие поезда в реальном времени. [lines] — все линии пересадочного узла.
  */
 data class MetroStation(
     val id: String,
+    val apiId: Int,
     val name: String,
     val x: Float,
     val y: Float,
@@ -17,9 +17,7 @@ data class MetroStation(
     val district: String = ""
 )
 
-/**
- * Линия метро. Для кольцевых линий [isCircle] = true, а [stations] перечислены по замкнутому кругу.
- */
+/** Линия метро. Для кольцевых линий [isCircle] = true, станции идут по замкнутому кругу. */
 data class MetroLine(
     val id: String,
     val number: String,
@@ -38,1709 +36,764 @@ data class MetroLineSummary(
     val name: String,
     val color: Long,
     val stationCount: Int,
-    val firstTrain: String,
-    val lastTrain: String,
-    val intervalSeconds: Int,
     val description: String
 )
 
+/**
+ * Официальная схема Московского метрополитена (включая МЦК и МЦД).
+ *
+ * Сгенерировано из https://prodapp.mosmetro.ru/api/schema/v1.0 скриптом
+ * tools/generate-metro-data.py. Названия линий и станций, цвета, пересадки и координаты — из схемы;
+ * интервалы движения и время работы в схеме отсутствуют и в приложении не выдумываются.
+ */
 object MetroData {
 
-    /** Все линии в порядке номеров: 1, 2, 3, 4, 5, 6, 7, 8, 8А, 9, 10, 11, 14, 15. */
     val lines: List<MetroLine> = listOf(
         MetroLine(
             id = "1",
             number = "1",
             name = "Сокольническая",
-            color = 0xFFE42320L,
+            color = 0xFFD41317L,
             textColor = 0xFFFFFFFFL,
-            stations = listOf(
-                MetroStation(
-                    id = "1_bulvar_rokossovskogo",
-                    name = "Бульвар Рокоссовского",
-                    x = 778.43f,
-                    y = 227.25f,
-                    lines = listOf("1", "14"),
-                    isInterchange = true,
-                    district = "Богородское"
-                ),
-                MetroStation(
-                    id = "1_sokolniki",
-                    name = "Сокольники",
-                    x = 648.69f,
-                    y = 282.42f,
-                    lines = listOf("1", "11"),
-                    isInterchange = true,
-                    district = "Сокольники"
-                ),
-                MetroStation(
-                    id = "1_komsomolskaya",
-                    name = "Комсомольская",
-                    x = 591.58f,
-                    y = 278.42f,
-                    lines = listOf("1", "5"),
-                    isInterchange = true,
-                    district = "Красносельский"
-                ),
-                MetroStation(
-                    id = "1_chistye_prudy",
-                    name = "Чистые пруды",
-                    x = 533.76f,
-                    y = 323.60f,
-                    lines = listOf("1", "6", "10"),
-                    isInterchange = true,
-                    district = "Басманный"
-                ),
-                MetroStation(
-                    id = "1_lubyanka",
-                    name = "Лубянка",
-                    x = 525.90f,
-                    y = 346.10f,
-                    lines = listOf("1", "7"),
-                    isInterchange = true,
-                    district = "Мещанский"
-                ),
-                MetroStation(
-                    id = "1_okhotny_ryad",
-                    name = "Охотный Ряд",
-                    x = 493.76f,
-                    y = 388.60f,
-                    lines = listOf("1", "2", "3"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "1_biblioteka_imeni_lenina",
-                    name = "Библиотека имени Ленина",
-                    x = 466.50f,
-                    y = 404.00f,
-                    lines = listOf("1", "3", "4", "9"),
-                    isInterchange = true,
-                    district = "Арбат"
-                ),
-                MetroStation(
-                    id = "1_kropotkinskaya",
-                    name = "Кропоткинская",
-                    x = 437.00f,
-                    y = 436.00f,
-                    lines = listOf("1"),
-                    district = "Хамовники"
-                ),
-                MetroStation(
-                    id = "1_park_kultury",
-                    name = "Парк Культуры",
-                    x = 408.42f,
-                    y = 461.58f,
-                    lines = listOf("1", "5"),
-                    isInterchange = true,
-                    district = "Хамовники"
-                ),
-                MetroStation(
-                    id = "1_vorobyovy_gory",
-                    name = "Воробьёвы горы",
-                    x = 397.00f,
-                    y = 515.00f,
-                    lines = listOf("1"),
-                    district = "Гагаринский"
-                ),
-                MetroStation(
-                    id = "1_universitet",
-                    name = "Университет",
-                    x = 388.00f,
-                    y = 556.00f,
-                    lines = listOf("1"),
-                    district = "Гагаринский"
-                ),
-                MetroStation(
-                    id = "1_yugo_zapadnaya",
-                    name = "Юго-Западная",
-                    x = 368.00f,
-                    y = 692.00f,
-                    lines = listOf("1"),
-                    district = "Тропарёво-Никулино"
-                )
-            ),
             isCircle = false,
-            description = "Самая старая линия московского метро: соединяет северо-восток города с юго-западом через центр."
+            description = "Официальная схема MosMetro · 27 станций",
+            stations = listOf(
+                MetroStation(id = "1_1", apiId = 1, name = "Бульвар Рокоссовского", x = 551.99f, y = 274.15f, lines = listOf("1", "16"), isInterchange = true),
+                MetroStation(id = "1_8", apiId = 8, name = "Черкизовская", x = 559.13f, y = 286.97f, lines = listOf("1", "16"), isInterchange = true),
+                MetroStation(id = "1_9", apiId = 9, name = "Преображенская площадь", x = 539.72f, y = 295.62f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_10", apiId = 10, name = "Сокольники", x = 516.91f, y = 303.89f, lines = listOf("1", "11", "36"), isInterchange = true),
+                MetroStation(id = "1_11", apiId = 11, name = "Красносельская", x = 508.05f, y = 314.46f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_12", apiId = 12, name = "Комсомольская", x = 501.52f, y = 319.20f, lines = listOf("1", "15", "37", "6"), isInterchange = true),
+                MetroStation(id = "1_13", apiId = 13, name = "Красные Ворота", x = 497.01f, y = 327.33f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_14", apiId = 14, name = "Чистые пруды", x = 489.98f, y = 331.63f, lines = listOf("1", "10", "5"), isInterchange = true),
+                MetroStation(id = "1_15", apiId = 15, name = "Лубянка", x = 482.45f, y = 337.94f, lines = listOf("1", "8"), isInterchange = true),
+                MetroStation(id = "1_16", apiId = 16, name = "Охотный Ряд", x = 475.14f, y = 340.81f, lines = listOf("1", "2", "3"), isInterchange = true),
+                MetroStation(id = "1_17", apiId = 17, name = "Библиотека им. Ленина", x = 472.22f, y = 346.24f, lines = listOf("1", "3", "4", "7"), isInterchange = true),
+                MetroStation(id = "1_18", apiId = 18, name = "Кропоткинская", x = 466.09f, y = 354.60f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_19", apiId = 19, name = "Парк культуры", x = 461.61f, y = 365.19f, lines = listOf("1", "6"), isInterchange = true),
+                MetroStation(id = "1_20", apiId = 20, name = "Фрунзенская", x = 452.39f, y = 374.99f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_21", apiId = 21, name = "Спортивная", x = 441.77f, y = 379.68f, lines = listOf("1", "16"), isInterchange = true),
+                MetroStation(id = "1_22", apiId = 22, name = "Воробьёвы горы", x = 438.66f, y = 394.44f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_23", apiId = 23, name = "Университет", x = 422.84f, y = 416.04f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_24", apiId = 24, name = "Проспект Вернадского", x = 403.95f, y = 433.09f, lines = listOf("1", "11"), isInterchange = true),
+                MetroStation(id = "1_26", apiId = 26, name = "Юго-Западная", x = 389.19f, y = 448.40f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_33", apiId = 33, name = "Тропарёво", x = 381.94f, y = 470.31f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_34", apiId = 34, name = "Румянцево", x = 362.13f, y = 483.68f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_35", apiId = 35, name = "Саларьево", x = 350.87f, y = 496.61f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_36", apiId = 36, name = "Филатов Луг", x = 340.45f, y = 520.40f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_37", apiId = 37, name = "Прокшино", x = 356.82f, y = 537.37f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_38", apiId = 38, name = "Ольховая", x = 373.58f, y = 557.51f, lines = listOf("1"), isInterchange = false),
+                MetroStation(id = "1_39", apiId = 39, name = "Новомосковская", x = 380.33f, y = 568.23f, lines = listOf("1", "75"), isInterchange = true),
+                MetroStation(id = "1_638", apiId = 638, name = "Потапово", x = 395.75f, y = 575.55f, lines = listOf("1"), isInterchange = false),
+            ),
         ),
+
         MetroLine(
             id = "2",
             number = "2",
             name = "Замоскворецкая",
-            color = 0xFF2DBE2CL,
-            textColor = 0xFF101418L,
-            stations = listOf(
-                MetroStation(
-                    id = "2_khovrino",
-                    name = "Ховрино",
-                    x = 320.00f,
-                    y = 55.00f,
-                    lines = listOf("2"),
-                    district = "Ховрино"
-                ),
-                MetroStation(
-                    id = "2_dinamo",
-                    name = "Динамо",
-                    x = 420.00f,
-                    y = 150.00f,
-                    lines = listOf("2"),
-                    district = "Аэропорт"
-                ),
-                MetroStation(
-                    id = "2_belorusskaya",
-                    name = "Белорусская",
-                    x = 464.00f,
-                    y = 246.30f,
-                    lines = listOf("2", "5"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "2_mayakovskaya",
-                    name = "Маяковская",
-                    x = 465.00f,
-                    y = 283.00f,
-                    lines = listOf("2"),
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "2_tverskaya",
-                    name = "Тверская",
-                    x = 466.00f,
-                    y = 312.80f,
-                    lines = listOf("2", "7", "9"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "2_teatralnaya",
-                    name = "Театральная",
-                    x = 500.00f,
-                    y = 377.80f,
-                    lines = listOf("1", "2", "3"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "2_novokuznetskaya",
-                    name = "Новокузнецкая",
-                    x = 529.24f,
-                    y = 428.60f,
-                    lines = listOf("2", "6", "8"),
-                    isInterchange = true,
-                    district = "Замоскворечье"
-                ),
-                MetroStation(
-                    id = "2_paveletskaya",
-                    name = "Павелецкая",
-                    x = 583.78f,
-                    y = 453.78f,
-                    lines = listOf("2", "5"),
-                    isInterchange = true,
-                    district = "Замоскворечье"
-                ),
-                MetroStation(
-                    id = "2_avtozavodskaya",
-                    name = "Автозаводская",
-                    x = 544.74f,
-                    y = 652.72f,
-                    lines = listOf("2", "14"),
-                    isInterchange = true,
-                    district = "Даниловский"
-                ),
-                MetroStation(
-                    id = "2_kashirskaya",
-                    name = "Каширская",
-                    x = 554.10f,
-                    y = 687.90f,
-                    lines = listOf("2", "11"),
-                    isInterchange = true,
-                    district = "Москворечье-Сабурово"
-                ),
-                MetroStation(
-                    id = "2_tsaritsyno",
-                    name = "Царицыно",
-                    x = 598.00f,
-                    y = 716.00f,
-                    lines = listOf("2"),
-                    district = "Царицыно"
-                ),
-                MetroStation(
-                    id = "2_alma_atinskaya",
-                    name = "Алма-Атинская",
-                    x = 636.00f,
-                    y = 741.00f,
-                    lines = listOf("2"),
-                    district = "Братеево"
-                )
-            ),
+            color = 0xFF4AAF50L,
+            textColor = 0xFFFFFFFFL,
             isCircle = false,
-            description = "Диагональная линия север — юг: проходит через Тверскую, Театральную и Павелецкую, ведёт в Ховрино и Братеево."
+            description = "Официальная схема MosMetro · 24 станции",
+            stations = listOf(
+                MetroStation(id = "2_2", apiId = 2, name = "Ховрино", x = 387.68f, y = 200.97f, lines = listOf("2", "36"), isInterchange = true),
+                MetroStation(id = "2_6", apiId = 6, name = "Беломорская", x = 384.39f, y = 215.84f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_7", apiId = 7, name = "Речной вокзал", x = 384.74f, y = 227.92f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_25", apiId = 25, name = "Водный стадион", x = 391.58f, y = 245.23f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_40", apiId = 40, name = "Войковская", x = 398.73f, y = 269.39f, lines = listOf("15", "16", "2"), isInterchange = true),
+                MetroStation(id = "2_41", apiId = 41, name = "Сокол", x = 409.76f, y = 285.39f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_42", apiId = 42, name = "Аэропорт", x = 420.78f, y = 290.07f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_43", apiId = 43, name = "Динамо", x = 437.94f, y = 303.07f, lines = listOf("11", "2"), isInterchange = true),
+                MetroStation(id = "2_44", apiId = 44, name = "Белорусская", x = 453.52f, y = 317.27f, lines = listOf("14", "2", "37", "6"), isInterchange = true),
+                MetroStation(id = "2_45", apiId = 45, name = "Маяковская", x = 462.41f, y = 325.83f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_46", apiId = 46, name = "Тверская", x = 468.92f, y = 332.17f, lines = listOf("2", "7", "8"), isInterchange = true),
+                MetroStation(id = "2_47", apiId = 47, name = "Театральная", x = 477.40f, y = 339.65f, lines = listOf("1", "2", "3"), isInterchange = true),
+                MetroStation(id = "2_48", apiId = 48, name = "Новокузнецкая", x = 484.08f, y = 358.23f, lines = listOf("2", "5", "9"), isInterchange = true),
+                MetroStation(id = "2_49", apiId = 49, name = "Павелецкая", x = 490.35f, y = 372.13f, lines = listOf("2", "6"), isInterchange = true),
+                MetroStation(id = "2_88", apiId = 88, name = "Автозаводская", x = 502.48f, y = 397.77f, lines = listOf("16", "2"), isInterchange = true),
+                MetroStation(id = "2_89", apiId = 89, name = "Технопарк", x = 506.88f, y = 413.47f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_92", apiId = 92, name = "Коломенская", x = 506.49f, y = 431.37f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_95", apiId = 95, name = "Каширская", x = 496.74f, y = 458.23f, lines = listOf("11", "2"), isInterchange = true),
+                MetroStation(id = "2_98", apiId = 98, name = "Кантемировская", x = 501.55f, y = 480.13f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_101", apiId = 101, name = "Царицыно", x = 509.87f, y = 496.79f, lines = listOf("15", "2"), isInterchange = true),
+                MetroStation(id = "2_116", apiId = 116, name = "Орехово", x = 526.94f, y = 506.90f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_142", apiId = 142, name = "Домодедовская", x = 542.01f, y = 509.29f, lines = listOf("2"), isInterchange = false),
+                MetroStation(id = "2_147", apiId = 147, name = "Красногвардейская", x = 558.56f, y = 506.07f, lines = listOf("10", "2"), isInterchange = true),
+                MetroStation(id = "2_148", apiId = 148, name = "Алма-Атинская", x = 572.75f, y = 483.92f, lines = listOf("2"), isInterchange = false),
+            ),
         ),
+
         MetroLine(
             id = "3",
             number = "3",
             name = "Арбатско-Покровская",
             color = 0xFF0072BAL,
             textColor = 0xFFFFFFFFL,
-            stations = listOf(
-                MetroStation(
-                    id = "3_pyatnitskoye_shosse",
-                    name = "Пятницкое шоссе",
-                    x = 95.00f,
-                    y = 90.00f,
-                    lines = listOf("3"),
-                    district = "Митино"
-                ),
-                MetroStation(
-                    id = "3_mitino",
-                    name = "Митино",
-                    x = 108.00f,
-                    y = 190.00f,
-                    lines = listOf("3"),
-                    district = "Митино"
-                ),
-                MetroStation(
-                    id = "3_strogino",
-                    name = "Строгино",
-                    x = 122.00f,
-                    y = 285.00f,
-                    lines = listOf("3"),
-                    district = "Строгино"
-                ),
-                MetroStation(
-                    id = "3_kuntsevskaya",
-                    name = "Кунцевская",
-                    x = 135.60f,
-                    y = 385.80f,
-                    lines = listOf("3", "4", "11"),
-                    isInterchange = true,
-                    district = "Кунцево"
-                ),
-                MetroStation(
-                    id = "3_park_pobedy",
-                    name = "Парк Победы",
-                    x = 245.80f,
-                    y = 408.80f,
-                    lines = listOf("3", "8A"),
-                    isInterchange = true,
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "3_kievskaya",
-                    name = "Киевская",
-                    x = 373.99f,
-                    y = 405.69f,
-                    lines = listOf("3", "4", "5"),
-                    isInterchange = true,
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "3_arbatskaya",
-                    name = "Арбатская",
-                    x = 449.50f,
-                    y = 404.00f,
-                    lines = listOf("1", "3", "4", "9"),
-                    isInterchange = true,
-                    district = "Арбат"
-                ),
-                MetroStation(
-                    id = "3_ploshchad_revolyutsii",
-                    name = "Площадь Революции",
-                    x = 506.24f,
-                    y = 388.60f,
-                    lines = listOf("1", "2", "3"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "3_kurskaya",
-                    name = "Курская",
-                    x = 613.53f,
-                    y = 334.31f,
-                    lines = listOf("3", "5", "10"),
-                    isInterchange = true,
-                    district = "Басманный"
-                ),
-                MetroStation(
-                    id = "3_elektrozavodskaya",
-                    name = "Электрозаводская",
-                    x = 689.90f,
-                    y = 338.90f,
-                    lines = listOf("3", "11"),
-                    isInterchange = true,
-                    district = "Басманный"
-                ),
-                MetroStation(
-                    id = "3_izmaylovskaya",
-                    name = "Измайловская",
-                    x = 752.00f,
-                    y = 342.00f,
-                    lines = listOf("3"),
-                    district = "Измайлово"
-                ),
-                MetroStation(
-                    id = "3_shchyolkovskaya",
-                    name = "Щёлковская",
-                    x = 835.00f,
-                    y = 350.00f,
-                    lines = listOf("3"),
-                    district = "Северное Измайлово"
-                )
-            ),
             isCircle = false,
-            description = "Линия от Митино и Кунцева через Арбат и Площадь Революции к Измайлову и Щёлковской."
+            description = "Официальная схема MosMetro · 22 станции",
+            stations = listOf(
+                MetroStation(id = "3_90", apiId = 90, name = "Пятницкое шоссе", x = 305.49f, y = 226.68f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_91", apiId = 91, name = "Митино", x = 310.70f, y = 238.48f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_93", apiId = 93, name = "Волоколамская", x = 323.60f, y = 250.27f, lines = listOf("15", "3"), isInterchange = true),
+                MetroStation(id = "3_94", apiId = 94, name = "Мякинино", x = 325.74f, y = 262.51f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_96", apiId = 96, name = "Строгино", x = 337.28f, y = 286.94f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_97", apiId = 97, name = "Крылатское", x = 340.54f, y = 340.95f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_99", apiId = 99, name = "Молодёжная", x = 346.05f, y = 359.37f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_100", apiId = 100, name = "Кунцевская", x = 364.75f, y = 371.20f, lines = listOf("11", "14", "3", "4"), isInterchange = true),
+                MetroStation(id = "3_102", apiId = 102, name = "Славянский бульвар", x = 381.06f, y = 372.38f, lines = listOf("14", "3"), isInterchange = true),
+                MetroStation(id = "3_111", apiId = 111, name = "Парк Победы", x = 410.55f, y = 363.90f, lines = listOf("13", "3", "37"), isInterchange = true),
+                MetroStation(id = "3_112", apiId = 112, name = "Киевская", x = 444.36f, y = 355.84f, lines = listOf("3", "4", "6"), isInterchange = true),
+                MetroStation(id = "3_115", apiId = 115, name = "Смоленская", x = 454.57f, y = 351.43f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_117", apiId = 117, name = "Арбатская", x = 467.79f, y = 345.91f, lines = listOf("1", "3", "4", "7"), isInterchange = true),
+                MetroStation(id = "3_118", apiId = 118, name = "Площадь Революции", x = 479.81f, y = 341.00f, lines = listOf("1", "2", "3"), isInterchange = true),
+                MetroStation(id = "3_119", apiId = 119, name = "Курская", x = 503.20f, y = 339.01f, lines = listOf("10", "15", "3", "37", "6"), isInterchange = true),
+                MetroStation(id = "3_120", apiId = 120, name = "Бауманская", x = 516.36f, y = 323.01f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_121", apiId = 121, name = "Электрозаводская", x = 533.40f, y = 311.87f, lines = listOf("11", "3", "36"), isInterchange = true),
+                MetroStation(id = "3_122", apiId = 122, name = "Семёновская", x = 542.57f, y = 310.57f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_123", apiId = 123, name = "Партизанская", x = 562.20f, y = 304.48f, lines = listOf("16", "3"), isInterchange = true),
+                MetroStation(id = "3_124", apiId = 124, name = "Измайловская", x = 581.83f, y = 305.26f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_125", apiId = 125, name = "Первомайская", x = 594.18f, y = 296.05f, lines = listOf("3"), isInterchange = false),
+                MetroStation(id = "3_126", apiId = 126, name = "Щёлковская", x = 593.76f, y = 279.23f, lines = listOf("3"), isInterchange = false),
+            ),
         ),
+
         MetroLine(
             id = "4",
             number = "4",
             name = "Филёвская",
-            color = 0xFF00A8E0L,
-            textColor = 0xFF101418L,
-            stations = listOf(
-                MetroStation(
-                    id = "4_aleksandrovsky_sad",
-                    name = "Александровский сад",
-                    x = 458.00f,
-                    y = 412.50f,
-                    lines = listOf("1", "3", "4", "9"),
-                    isInterchange = true,
-                    district = "Арбат"
-                ),
-                MetroStation(
-                    id = "4_smolenskaya",
-                    name = "Смоленская",
-                    x = 408.00f,
-                    y = 419.00f,
-                    lines = listOf("4"),
-                    district = "Арбат"
-                ),
-                MetroStation(
-                    id = "4_kievskaya",
-                    name = "Киевская",
-                    x = 386.47f,
-                    y = 405.69f,
-                    lines = listOf("3", "4", "5"),
-                    isInterchange = true,
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "4_studencheskaya",
-                    name = "Студенческая",
-                    x = 325.00f,
-                    y = 448.00f,
-                    lines = listOf("4"),
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "4_kutuzovskaya",
-                    name = "Кутузовская",
-                    x = 194.77f,
-                    y = 436.47f,
-                    lines = listOf("4", "14"),
-                    isInterchange = true,
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "4_fili",
-                    name = "Фили",
-                    x = 175.00f,
-                    y = 421.00f,
-                    lines = listOf("4"),
-                    district = "Филёвский Парк"
-                ),
-                MetroStation(
-                    id = "4_pionerskaya",
-                    name = "Пионерская",
-                    x = 153.00f,
-                    y = 414.00f,
-                    lines = listOf("4"),
-                    district = "Филёвский Парк"
-                ),
-                MetroStation(
-                    id = "4_kuntsevskaya",
-                    name = "Кунцевская",
-                    x = 135.60f,
-                    y = 398.20f,
-                    lines = listOf("3", "4", "11"),
-                    isInterchange = true,
-                    district = "Кунцево"
-                )
-            ),
+            color = 0xFF1EBCEFL,
+            textColor = 0xFFFFFFFFL,
             isCircle = false,
-            description = "Лёгкая линия на западе города: связывает центр с Дорогомиловом, Филями и Кунцевом."
+            description = "Официальная схема MosMetro · 13 станций",
+            stations = listOf(
+                MetroStation(id = "4_127", apiId = 127, name = "Кунцевская", x = 364.78f, y = 371.12f, lines = listOf("11", "14", "3", "4"), isInterchange = true),
+                MetroStation(id = "4_128", apiId = 128, name = "Пионерская", x = 379.04f, y = 364.91f, lines = listOf("4"), isInterchange = false),
+                MetroStation(id = "4_129", apiId = 129, name = "Филёвский парк", x = 389.14f, y = 361.01f, lines = listOf("4"), isInterchange = false),
+                MetroStation(id = "4_133", apiId = 133, name = "Багратионовская", x = 398.47f, y = 356.15f, lines = listOf("4"), isInterchange = false),
+                MetroStation(id = "4_136", apiId = 136, name = "Фили", x = 409.31f, y = 352.61f, lines = listOf("14", "4"), isInterchange = true),
+                MetroStation(id = "4_137", apiId = 137, name = "Кутузовская", x = 422.70f, y = 360.96f, lines = listOf("16", "37", "4"), isInterchange = true),
+                MetroStation(id = "4_138", apiId = 138, name = "Студенческая", x = 431.51f, y = 361.63f, lines = listOf("4"), isInterchange = false),
+                MetroStation(id = "4_141", apiId = 141, name = "Киевская", x = 442.19f, y = 356.78f, lines = listOf("3", "4", "6"), isInterchange = true),
+                MetroStation(id = "4_140", apiId = 140, name = "Деловой центр", x = 428.85f, y = 350.73f, lines = listOf("13", "4", "83"), isInterchange = true),
+                MetroStation(id = "4_139", apiId = 139, name = "Москва-Сити", x = 421.57f, y = 351.01f, lines = listOf("14", "16", "37", "4"), isInterchange = true),
+                MetroStation(id = "4_151", apiId = 151, name = "Смоленская", x = 454.56f, y = 351.20f, lines = listOf("4"), isInterchange = false),
+                MetroStation(id = "4_152", apiId = 152, name = "Арбатская", x = 467.19f, y = 346.09f, lines = listOf("4"), isInterchange = false),
+                MetroStation(id = "4_153", apiId = 153, name = "Александровский сад", x = 471.23f, y = 346.18f, lines = listOf("1", "3", "4", "7"), isInterchange = true),
+            ),
         ),
+
         MetroLine(
             id = "5",
             number = "5",
-            name = "Кольцевая",
-            color = 0xFF8D5B2DL,
+            name = "Калужско-Рижская",
+            color = 0xFFEF7D00L,
             textColor = 0xFFFFFFFFL,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 24 станции",
             stations = listOf(
-                MetroStation(
-                    id = "5_belorusskaya",
-                    name = "Белорусская",
-                    x = 471.81f,
-                    y = 254.13f,
-                    lines = listOf("2", "5"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "5_prospekt_mira",
-                    name = "Проспект Мира",
-                    x = 528.19f,
-                    y = 254.13f,
-                    lines = listOf("5", "6"),
-                    isInterchange = true,
-                    district = "Мещанский"
-                ),
-                MetroStation(
-                    id = "5_komsomolskaya",
-                    name = "Комсомольская",
-                    x = 583.78f,
-                    y = 286.22f,
-                    lines = listOf("1", "5"),
-                    isInterchange = true,
-                    district = "Красносельский"
-                ),
-                MetroStation(
-                    id = "5_kurskaya",
-                    name = "Курская",
-                    x = 619.77f,
-                    y = 345.11f,
-                    lines = listOf("3", "5", "10"),
-                    isInterchange = true,
-                    district = "Басманный"
-                ),
-                MetroStation(
-                    id = "5_taganskaya",
-                    name = "Таганская",
-                    x = 613.53f,
-                    y = 405.69f,
-                    lines = listOf("5", "7", "8"),
-                    isInterchange = true,
-                    district = "Таганский"
-                ),
-                MetroStation(
-                    id = "5_paveletskaya",
-                    name = "Павелецкая",
-                    x = 591.58f,
-                    y = 461.58f,
-                    lines = listOf("2", "5"),
-                    isInterchange = true,
-                    district = "Замоскворечье"
-                ),
-                MetroStation(
-                    id = "5_dobryninskaya",
-                    name = "Добрынинская",
-                    x = 528.19f,
-                    y = 485.87f,
-                    lines = listOf("5", "9"),
-                    isInterchange = true,
-                    district = "Замоскворечье"
-                ),
-                MetroStation(
-                    id = "5_oktyabrskaya",
-                    name = "Октябрьская",
-                    x = 464.01f,
-                    y = 485.87f,
-                    lines = listOf("5", "6"),
-                    isInterchange = true,
-                    district = "Якиманка"
-                ),
-                MetroStation(
-                    id = "5_park_kultury",
-                    name = "Парк Культуры",
-                    x = 416.22f,
-                    y = 453.78f,
-                    lines = listOf("1", "5"),
-                    isInterchange = true,
-                    district = "Хамовники"
-                ),
-                MetroStation(
-                    id = "5_kievskaya",
-                    name = "Киевская",
-                    x = 380.23f,
-                    y = 394.89f,
-                    lines = listOf("3", "4", "5"),
-                    isInterchange = true,
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "5_krasnopresnenskaya",
-                    name = "Краснопресненская",
-                    x = 376.33f,
-                    y = 341.81f,
-                    lines = listOf("5", "7"),
-                    isInterchange = true,
-                    district = "Пресненский"
-                ),
-                MetroStation(
-                    id = "5_novoslobodskaya",
-                    name = "Новослободская",
-                    x = 408.42f,
-                    y = 278.42f,
-                    lines = listOf("5", "9"),
-                    isInterchange = true,
-                    district = "Тверской"
-                )
+                MetroStation(id = "5_149", apiId = 149, name = "Медведково", x = 504.71f, y = 192.05f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_150", apiId = 150, name = "Бабушкинская", x = 506.09f, y = 212.29f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_154", apiId = 154, name = "Свиблово", x = 498.43f, y = 228.52f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_155", apiId = 155, name = "Ботанический сад", x = 489.99f, y = 238.26f, lines = listOf("16", "5"), isInterchange = true),
+                MetroStation(id = "5_156", apiId = 156, name = "ВДНХ", x = 492.04f, y = 265.35f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_157", apiId = 157, name = "Алексеевская", x = 490.24f, y = 282.10f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_158", apiId = 158, name = "Рижская", x = 488.42f, y = 299.72f, lines = listOf("11", "15", "5"), isInterchange = true),
+                MetroStation(id = "5_159", apiId = 159, name = "Проспект Мира", x = 486.83f, y = 314.57f, lines = listOf("5", "6"), isInterchange = true),
+                MetroStation(id = "5_160", apiId = 160, name = "Сухаревская", x = 485.88f, y = 323.19f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_162", apiId = 162, name = "Тургеневская", x = 488.75f, y = 330.99f, lines = listOf("1", "10", "5"), isInterchange = true),
+                MetroStation(id = "5_166", apiId = 166, name = "Китай-город", x = 485.11f, y = 341.08f, lines = listOf("5", "8"), isInterchange = true),
+                MetroStation(id = "5_169", apiId = 169, name = "Третьяковская", x = 481.69f, y = 359.58f, lines = listOf("2", "5", "9"), isInterchange = true),
+                MetroStation(id = "5_172", apiId = 172, name = "Октябрьская", x = 473.26f, y = 370.36f, lines = listOf("5", "6"), isInterchange = true),
+                MetroStation(id = "5_175", apiId = 175, name = "Шаболовская", x = 470.09f, y = 384.87f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_178", apiId = 178, name = "Ленинский проспект", x = 456.97f, y = 396.77f, lines = listOf("16", "5"), isInterchange = true),
+                MetroStation(id = "5_179", apiId = 179, name = "Академическая", x = 447.00f, y = 421.47f, lines = listOf("5", "75"), isInterchange = true),
+                MetroStation(id = "5_180", apiId = 180, name = "Профсоюзная", x = 440.29f, y = 432.65f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_181", apiId = 181, name = "Новые Черёмушки", x = 436.07f, y = 439.64f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_182", apiId = 182, name = "Калужская", x = 425.62f, y = 457.99f, lines = listOf("11", "5"), isInterchange = true),
+                MetroStation(id = "5_183", apiId = 183, name = "Беляево", x = 416.66f, y = 473.49f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_184", apiId = 184, name = "Коньково", x = 412.47f, y = 482.18f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_185", apiId = 185, name = "Тёплый Стан", x = 403.52f, y = 498.86f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_186", apiId = 186, name = "Ясенево", x = 422.80f, y = 515.39f, lines = listOf("5"), isInterchange = false),
+                MetroStation(id = "5_187", apiId = 187, name = "Новоясеневская", x = 434.46f, y = 520.01f, lines = listOf("12", "5"), isInterchange = true),
             ),
-            isCircle = true,
-            description = "Кольцевая линия, опоясывающая центр и связывающая все радиальные направления."
         ),
+
         MetroLine(
             id = "6",
             number = "6",
-            name = "Калужско-Рижская",
-            color = 0xFFF58220L,
-            textColor = 0xFF101418L,
+            name = "Кольцевая",
+            color = 0xFF915133L,
+            textColor = 0xFFFFFFFFL,
+            isCircle = true,
+            description = "Официальная схема MosMetro · 12 станций",
             stations = listOf(
-                MetroStation(
-                    id = "6_medvedkovo",
-                    name = "Медведково",
-                    x = 642.00f,
-                    y = 40.00f,
-                    lines = listOf("6"),
-                    district = "Северное Медведково"
-                ),
-                MetroStation(
-                    id = "6_botanichesky_sad",
-                    name = "Ботанический сад",
-                    x = 620.44f,
-                    y = 105.29f,
-                    lines = listOf("6", "14"),
-                    isInterchange = true,
-                    district = "Ростокино"
-                ),
-                MetroStation(
-                    id = "6_vdnh",
-                    name = "ВДНХ",
-                    x = 611.00f,
-                    y = 163.00f,
-                    lines = listOf("6"),
-                    district = "Останкинский"
-                ),
-                MetroStation(
-                    id = "6_rizhskaya",
-                    name = "Рижская",
-                    x = 611.80f,
-                    y = 226.50f,
-                    lines = listOf("6", "11"),
-                    isInterchange = true,
-                    district = "Алексеевский"
-                ),
-                MetroStation(
-                    id = "6_prospekt_mira",
-                    name = "Проспект Мира",
-                    x = 535.99f,
-                    y = 246.33f,
-                    lines = listOf("5", "6"),
-                    isInterchange = true,
-                    district = "Мещанский"
-                ),
-                MetroStation(
-                    id = "6_turgenevskaya",
-                    name = "Тургеневская",
-                    x = 540.00f,
-                    y = 312.80f,
-                    lines = listOf("1", "6", "10"),
-                    isInterchange = true,
-                    district = "Басманный"
-                ),
-                MetroStation(
-                    id = "6_kitay_gorod",
-                    name = "Китай-город",
-                    x = 542.00f,
-                    y = 377.50f,
-                    lines = listOf("6", "7"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "6_tretyakovskaya",
-                    name = "Третьяковская",
-                    x = 516.76f,
-                    y = 428.60f,
-                    lines = listOf("2", "6", "8"),
-                    isInterchange = true,
-                    district = "Замоскворечье"
-                ),
-                MetroStation(
-                    id = "6_oktyabrskaya",
-                    name = "Октябрьская",
-                    x = 471.81f,
-                    y = 493.67f,
-                    lines = listOf("5", "6"),
-                    isInterchange = true,
-                    district = "Якиманка"
-                ),
-                MetroStation(
-                    id = "6_leninsky_prospekt",
-                    name = "Ленинский проспект",
-                    x = 438.00f,
-                    y = 538.00f,
-                    lines = listOf("6"),
-                    district = "Гагаринский"
-                ),
-                MetroStation(
-                    id = "6_kaluzhskaya",
-                    name = "Калужская",
-                    x = 418.00f,
-                    y = 668.00f,
-                    lines = listOf("6"),
-                    district = "Обручевский"
-                ),
-                MetroStation(
-                    id = "6_novoyasenevskaya",
-                    name = "Новоясеневская",
-                    x = 396.00f,
-                    y = 734.00f,
-                    lines = listOf("6"),
-                    district = "Ясенево"
-                )
+                MetroStation(id = "6_161", apiId = 161, name = "Проспект Мира", x = 486.71f, y = 312.22f, lines = listOf("5", "6"), isInterchange = true),
+                MetroStation(id = "6_163", apiId = 163, name = "Комсомольская", x = 501.40f, y = 320.59f, lines = listOf("1", "15", "37", "6"), isInterchange = true),
+                MetroStation(id = "6_164", apiId = 164, name = "Курская", x = 503.20f, y = 341.93f, lines = listOf("10", "15", "3", "37", "6"), isInterchange = true),
+                MetroStation(id = "6_165", apiId = 165, name = "Таганская", x = 499.62f, y = 357.48f, lines = listOf("6", "8", "9"), isInterchange = true),
+                MetroStation(id = "6_167", apiId = 167, name = "Павелецкая", x = 488.43f, y = 370.14f, lines = listOf("2", "6"), isInterchange = true),
+                MetroStation(id = "6_177", apiId = 177, name = "Новослободская", x = 465.73f, y = 314.83f, lines = listOf("6", "7"), isInterchange = true),
+                MetroStation(id = "6_176", apiId = 176, name = "Белорусская", x = 453.89f, y = 319.65f, lines = listOf("14", "2", "37", "6"), isInterchange = true),
+                MetroStation(id = "6_174", apiId = 174, name = "Краснопресненская", x = 450.12f, y = 336.93f, lines = listOf("6", "8"), isInterchange = true),
+                MetroStation(id = "6_173", apiId = 173, name = "Киевская", x = 442.02f, y = 356.92f, lines = listOf("3", "4", "6"), isInterchange = true),
+                MetroStation(id = "6_171", apiId = 171, name = "Парк культуры", x = 460.77f, y = 366.00f, lines = listOf("1", "6"), isInterchange = true),
+                MetroStation(id = "6_170", apiId = 170, name = "Октябрьская", x = 472.41f, y = 372.64f, lines = listOf("5", "6"), isInterchange = true),
+                MetroStation(id = "6_168", apiId = 168, name = "Добрынинская", x = 479.91f, y = 372.95f, lines = listOf("6", "7"), isInterchange = true),
             ),
-            isCircle = false,
-            description = "Линия от Медведкова через ВДНХ и центр к Ясеневу и Новоясеневской."
         ),
+
         MetroLine(
             id = "7",
             number = "7",
-            name = "Таганско-Краснопресненская",
-            color = 0xFFB61D8EL,
-            textColor = 0xFFFFFFFFL,
-            stations = listOf(
-                MetroStation(
-                    id = "7_planernaya",
-                    name = "Планерная",
-                    x = 215.00f,
-                    y = 38.00f,
-                    lines = listOf("7"),
-                    district = "Северное Тушино"
-                ),
-                MetroStation(
-                    id = "7_skhodnenskaya",
-                    name = "Сходненская",
-                    x = 250.00f,
-                    y = 108.00f,
-                    lines = listOf("7"),
-                    district = "Южное Тушино"
-                ),
-                MetroStation(
-                    id = "7_oktyabrskoe_pole",
-                    name = "Октябрьское Поле",
-                    x = 322.00f,
-                    y = 232.00f,
-                    lines = listOf("7"),
-                    district = "Щукино"
-                ),
-                MetroStation(
-                    id = "7_barrikadnaya",
-                    name = "Баррикадная",
-                    x = 384.13f,
-                    y = 334.01f,
-                    lines = listOf("5", "7"),
-                    isInterchange = true,
-                    district = "Пресненский"
-                ),
-                MetroStation(
-                    id = "7_pushkinskaya",
-                    name = "Пушкинская",
-                    x = 472.24f,
-                    y = 323.60f,
-                    lines = listOf("2", "7", "9"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "7_kuznetsky_most",
-                    name = "Кузнецкий Мост",
-                    x = 518.10f,
-                    y = 353.90f,
-                    lines = listOf("1", "7"),
-                    isInterchange = true,
-                    district = "Мещанский"
-                ),
-                MetroStation(
-                    id = "7_kitay_gorod",
-                    name = "Китай-город",
-                    x = 542.00f,
-                    y = 388.50f,
-                    lines = listOf("6", "7"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "7_taganskaya",
-                    name = "Таганская",
-                    x = 626.01f,
-                    y = 405.69f,
-                    lines = listOf("5", "7", "8"),
-                    isInterchange = true,
-                    district = "Таганский"
-                ),
-                MetroStation(
-                    id = "7_tekstilshchiki",
-                    name = "Текстильщики",
-                    x = 636.10f,
-                    y = 620.10f,
-                    lines = listOf("7", "11"),
-                    isInterchange = true,
-                    district = "Текстильщики"
-                ),
-                MetroStation(
-                    id = "7_kuzminki",
-                    name = "Кузьминки",
-                    x = 720.00f,
-                    y = 628.00f,
-                    lines = listOf("7"),
-                    district = "Кузьминки"
-                ),
-                MetroStation(
-                    id = "7_vykhino",
-                    name = "Выхино",
-                    x = 785.00f,
-                    y = 640.00f,
-                    lines = listOf("7"),
-                    district = "Выхино-Жулебино"
-                ),
-                MetroStation(
-                    id = "7_kotelniki",
-                    name = "Котельники",
-                    x = 850.00f,
-                    y = 650.00f,
-                    lines = listOf("7"),
-                    district = "Котельники"
-                )
-            ),
+            name = "Серпуховско-Тимирязевская",
+            color = 0xFFADABACL,
+            textColor = 0xFF000000L,
             isCircle = false,
-            description = "Диагональ северо-запад — юго-восток: от Планерной через Таганку к Выхину и Котельникам."
+            description = "Официальная схема MosMetro · 25 станций",
+            stations = listOf(
+                MetroStation(id = "7_188", apiId = 188, name = "Алтуфьево", x = 456.26f, y = 176.74f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_189", apiId = 189, name = "Бибирево", x = 468.12f, y = 194.32f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_190", apiId = 190, name = "Отрадное", x = 467.92f, y = 219.10f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_192", apiId = 192, name = "Владыкино", x = 458.86f, y = 235.41f, lines = listOf("16", "7"), isInterchange = true),
+                MetroStation(id = "7_195", apiId = 195, name = "Петровско-Разумовская", x = 449.38f, y = 248.93f, lines = listOf("10", "14", "36", "7"), isInterchange = true),
+                MetroStation(id = "7_198", apiId = 198, name = "Тимирязевская", x = 448.52f, y = 269.69f, lines = listOf("14", "7"), isInterchange = true),
+                MetroStation(id = "7_205", apiId = 205, name = "Дмитровская", x = 452.25f, y = 282.12f, lines = listOf("15", "7"), isInterchange = true),
+                MetroStation(id = "7_209", apiId = 209, name = "Савёловская", x = 457.81f, y = 297.83f, lines = listOf("11", "14", "37", "7"), isInterchange = true),
+                MetroStation(id = "7_211", apiId = 211, name = "Менделеевская", x = 464.16f, y = 312.51f, lines = listOf("6", "7"), isInterchange = true),
+                MetroStation(id = "7_218", apiId = 218, name = "Цветной бульвар", x = 478.51f, y = 323.78f, lines = listOf("10", "7"), isInterchange = true),
+                MetroStation(id = "7_221", apiId = 221, name = "Чеховская", x = 470.38f, y = 330.33f, lines = listOf("2", "7", "8"), isInterchange = true),
+                MetroStation(id = "7_222", apiId = 222, name = "Боровицкая", x = 471.02f, y = 348.23f, lines = listOf("1", "3", "4", "7"), isInterchange = true),
+                MetroStation(id = "7_223", apiId = 223, name = "Полянка", x = 477.15f, y = 364.05f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_224", apiId = 224, name = "Серпуховская", x = 481.19f, y = 375.52f, lines = listOf("6", "7"), isInterchange = true),
+                MetroStation(id = "7_225", apiId = 225, name = "Тульская", x = 479.64f, y = 397.45f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_226", apiId = 226, name = "Нагатинская", x = 478.65f, y = 427.05f, lines = listOf("16", "7"), isInterchange = true),
+                MetroStation(id = "7_227", apiId = 227, name = "Нагорная", x = 472.18f, y = 437.83f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_228", apiId = 228, name = "Нахимовский проспект", x = 469.07f, y = 448.55f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_229", apiId = 229, name = "Севастопольская", x = 464.03f, y = 462.59f, lines = listOf("11", "7"), isInterchange = true),
+                MetroStation(id = "7_230", apiId = 230, name = "Чертановская", x = 470.24f, y = 475.66f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_231", apiId = 231, name = "Южная", x = 470.89f, y = 496.07f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_232", apiId = 232, name = "Пражская", x = 467.15f, y = 508.26f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_233", apiId = 233, name = "Улица Академика Янгеля", x = 465.73f, y = 528.33f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_234", apiId = 234, name = "Аннино", x = 462.95f, y = 541.12f, lines = listOf("7"), isInterchange = false),
+                MetroStation(id = "7_235", apiId = 235, name = "Бульвар Дмитрия Донского", x = 449.84f, y = 557.02f, lines = listOf("12", "7"), isInterchange = true),
+            ),
         ),
+
         MetroLine(
             id = "8",
             number = "8",
-            name = "Калининская",
-            color = 0xFFFFD600L,
-            textColor = 0xFF101418L,
-            stations = listOf(
-                MetroStation(
-                    id = "8_tretyakovskaya",
-                    name = "Третьяковская",
-                    x = 523.00f,
-                    y = 417.80f,
-                    lines = listOf("2", "6", "8"),
-                    isInterchange = true,
-                    district = "Замоскворечье"
-                ),
-                MetroStation(
-                    id = "8_marksistskaya",
-                    name = "Марксистская",
-                    x = 619.77f,
-                    y = 394.89f,
-                    lines = listOf("5", "7", "8"),
-                    isInterchange = true,
-                    district = "Таганский"
-                ),
-                MetroStation(
-                    id = "8_ploshchad_ilyicha",
-                    name = "Площадь Ильича",
-                    x = 661.90f,
-                    y = 416.90f,
-                    lines = listOf("8", "10"),
-                    isInterchange = true,
-                    district = "Таганский"
-                ),
-                MetroStation(
-                    id = "8_aviamotornaya",
-                    name = "Авиамоторная",
-                    x = 697.00f,
-                    y = 431.00f,
-                    lines = listOf("8", "11"),
-                    isInterchange = true,
-                    district = "Нижегородский"
-                ),
-                MetroStation(
-                    id = "8_shosse_entuziastov",
-                    name = "Шоссе Энтузиастов",
-                    x = 818.37f,
-                    y = 409.73f,
-                    lines = listOf("8", "14"),
-                    isInterchange = true,
-                    district = "Соколиная Гора"
-                ),
-                MetroStation(
-                    id = "8_novogireevo",
-                    name = "Новогиреево",
-                    x = 885.00f,
-                    y = 419.00f,
-                    lines = listOf("8"),
-                    district = "Новогиреево"
-                ),
-                MetroStation(
-                    id = "8_perovo",
-                    name = "Перово",
-                    x = 925.00f,
-                    y = 426.00f,
-                    lines = listOf("8"),
-                    district = "Перово"
-                ),
-                MetroStation(
-                    id = "8_novokosino",
-                    name = "Новокосино",
-                    x = 962.00f,
-                    y = 434.00f,
-                    lines = listOf("8"),
-                    district = "Новокосино"
-                )
-            ),
+            name = "Таганско-Краснопресненская",
+            color = 0xFF943E90L,
+            textColor = 0xFFFFFFFFL,
             isCircle = false,
-            description = "Восточная линия от Третьяковской через Авиамоторную к Новогирееву и Новокосину."
+            description = "Официальная схема MosMetro · 23 станции",
+            stations = listOf(
+                MetroStation(id = "8_191", apiId = 191, name = "Планерная", x = 358.73f, y = 219.98f, lines = listOf("8"), isInterchange = false),
+                MetroStation(id = "8_193", apiId = 193, name = "Сходненская", x = 360.31f, y = 231.92f, lines = listOf("8"), isInterchange = false),
+                MetroStation(id = "8_194", apiId = 194, name = "Тушинская", x = 358.64f, y = 261.67f, lines = listOf("15", "8"), isInterchange = true),
+                MetroStation(id = "8_196", apiId = 196, name = "Спартак", x = 357.74f, y = 271.00f, lines = listOf("8"), isInterchange = false),
+                MetroStation(id = "8_197", apiId = 197, name = "Щукинская", x = 375.92f, y = 280.66f, lines = listOf("15", "8"), isInterchange = true),
+                MetroStation(id = "8_199", apiId = 199, name = "Октябрьское поле", x = 395.14f, y = 298.16f, lines = listOf("16", "8"), isInterchange = true),
+                MetroStation(id = "8_200", apiId = 200, name = "Полежаевская", x = 414.22f, y = 317.00f, lines = listOf("11", "16", "8"), isInterchange = true),
+                MetroStation(id = "8_201", apiId = 201, name = "Беговая", x = 429.06f, y = 321.86f, lines = listOf("14", "8"), isInterchange = true),
+                MetroStation(id = "8_202", apiId = 202, name = "Улица 1905 года", x = 439.39f, y = 331.04f, lines = listOf("8"), isInterchange = false),
+                MetroStation(id = "8_203", apiId = 203, name = "Баррикадная", x = 453.11f, y = 336.36f, lines = listOf("6", "8"), isInterchange = true),
+                MetroStation(id = "8_204", apiId = 204, name = "Пушкинская", x = 470.35f, y = 330.84f, lines = listOf("2", "7", "8"), isInterchange = true),
+                MetroStation(id = "8_206", apiId = 206, name = "Кузнецкий мост", x = 480.77f, y = 335.46f, lines = listOf("1", "8"), isInterchange = true),
+                MetroStation(id = "8_207", apiId = 207, name = "Китай-город", x = 484.53f, y = 341.61f, lines = listOf("5", "8"), isInterchange = true),
+                MetroStation(id = "8_208", apiId = 208, name = "Таганская", x = 499.44f, y = 361.16f, lines = listOf("6", "8", "9"), isInterchange = true),
+                MetroStation(id = "8_210", apiId = 210, name = "Пролетарская", x = 506.84f, y = 369.86f, lines = listOf("10", "8"), isInterchange = true),
+                MetroStation(id = "8_212", apiId = 212, name = "Волгоградский проспект", x = 520.26f, y = 376.90f, lines = listOf("16", "8"), isInterchange = true),
+                MetroStation(id = "8_213", apiId = 213, name = "Текстильщики", x = 548.69f, y = 396.58f, lines = listOf("11", "15", "8"), isInterchange = true),
+                MetroStation(id = "8_214", apiId = 214, name = "Кузьминки", x = 571.34f, y = 400.36f, lines = listOf("8"), isInterchange = false),
+                MetroStation(id = "8_215", apiId = 215, name = "Рязанский проспект", x = 590.13f, y = 387.71f, lines = listOf("36", "8"), isInterchange = true),
+                MetroStation(id = "8_216", apiId = 216, name = "Выхино", x = 607.20f, y = 388.31f, lines = listOf("36", "8"), isInterchange = true),
+                MetroStation(id = "8_217", apiId = 217, name = "Лермонтовский проспект", x = 630.08f, y = 405.61f, lines = listOf("17", "36", "8"), isInterchange = true),
+                MetroStation(id = "8_219", apiId = 219, name = "Жулебино", x = 630.78f, y = 424.99f, lines = listOf("8"), isInterchange = false),
+                MetroStation(id = "8_220", apiId = 220, name = "Котельники", x = 633.25f, y = 436.56f, lines = listOf("8"), isInterchange = false),
+            ),
         ),
+
         MetroLine(
-            id = "8A",
+            id = "13",
             number = "8А",
             name = "Солнцевская",
-            color = 0xFFF2B705L,
-            textColor = 0xFF101418L,
-            stations = listOf(
-                MetroStation(
-                    id = "8A_delovoy_tsentr",
-                    name = "Деловой центр",
-                    x = 194.22f,
-                    y = 322.33f,
-                    lines = listOf("8A", "14"),
-                    isInterchange = true,
-                    district = "Пресненский"
-                ),
-                MetroStation(
-                    id = "8A_park_pobedy",
-                    name = "Парк Победы",
-                    x = 254.20f,
-                    y = 415.20f,
-                    lines = listOf("3", "8A"),
-                    isInterchange = true,
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "8A_minskaya",
-                    name = "Минская",
-                    x = 272.00f,
-                    y = 462.00f,
-                    lines = listOf("8A"),
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "8A_lomonosovsky_prospekt",
-                    name = "Ломоносовский проспект",
-                    x = 286.00f,
-                    y = 496.00f,
-                    lines = listOf("8A"),
-                    district = "Раменки"
-                ),
-                MetroStation(
-                    id = "8A_ramenki",
-                    name = "Раменки",
-                    x = 299.00f,
-                    y = 526.00f,
-                    lines = listOf("8A"),
-                    district = "Раменки"
-                ),
-                MetroStation(
-                    id = "8A_michurinsky_prospekt",
-                    name = "Мичуринский проспект",
-                    x = 340.00f,
-                    y = 617.70f,
-                    lines = listOf("8A", "11"),
-                    isInterchange = true,
-                    district = "Раменки"
-                ),
-                MetroStation(
-                    id = "8A_ozernaya",
-                    name = "Озёрная",
-                    x = 320.00f,
-                    y = 646.00f,
-                    lines = listOf("8A"),
-                    district = "Очаково-Матвеевское"
-                ),
-                MetroStation(
-                    id = "8A_govorovo",
-                    name = "Говорово",
-                    x = 305.00f,
-                    y = 664.00f,
-                    lines = listOf("8A"),
-                    district = "Очаково-Матвеевское"
-                ),
-                MetroStation(
-                    id = "8A_solntsevo",
-                    name = "Солнцево",
-                    x = 289.00f,
-                    y = 682.00f,
-                    lines = listOf("8A"),
-                    district = "Солнцево"
-                ),
-                MetroStation(
-                    id = "8A_borovskoye_shosse",
-                    name = "Боровское шоссе",
-                    x = 274.00f,
-                    y = 699.00f,
-                    lines = listOf("8A"),
-                    district = "Ново-Переделкино"
-                ),
-                MetroStation(
-                    id = "8A_novoperedelkino",
-                    name = "Новопеределкино",
-                    x = 259.00f,
-                    y = 717.00f,
-                    lines = listOf("8A"),
-                    district = "Ново-Переделкино"
-                ),
-                MetroStation(
-                    id = "8A_aeroport_vnukovo",
-                    name = "Аэропорт Внуково",
-                    x = 243.00f,
-                    y = 737.00f,
-                    lines = listOf("8A"),
-                    district = "Внуково"
-                )
-            ),
+            color = 0xFFFFDD00L,
+            textColor = 0xFF000000L,
             isCircle = false,
-            description = "Солнцевская линия: от Делового центра через Парк Победы и Мичуринский проспект к аэропорту Внуково."
+            description = "Официальная схема MosMetro · 14 станций",
+            stations = listOf(
+                MetroStation(id = "13_407", apiId = 407, name = "Деловой центр", x = 424.56f, y = 349.95f, lines = listOf("13", "4", "83"), isInterchange = true),
+                MetroStation(id = "13_289", apiId = 289, name = "Парк Победы", x = 410.53f, y = 364.46f, lines = listOf("13", "3", "37"), isInterchange = true),
+                MetroStation(id = "13_291", apiId = 291, name = "Минская", x = 398.78f, y = 378.87f, lines = listOf("13", "37"), isInterchange = true),
+                MetroStation(id = "13_293", apiId = 293, name = "Ломоносовский проспект", x = 410.59f, y = 398.34f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_294", apiId = 294, name = "Раменки", x = 399.34f, y = 409.14f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_296", apiId = 296, name = "Мичуринский проспект", x = 390.43f, y = 419.50f, lines = listOf("11", "13"), isInterchange = true),
+                MetroStation(id = "13_298", apiId = 298, name = "Озёрная", x = 367.39f, y = 441.41f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_300", apiId = 300, name = "Говорово", x = 346.55f, y = 453.97f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_303", apiId = 303, name = "Солнцево", x = 329.48f, y = 465.27f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_305", apiId = 305, name = "Боровское шоссе", x = 315.92f, y = 467.57f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_306", apiId = 306, name = "Новопеределкино", x = 305.73f, y = 477.37f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_308", apiId = 308, name = "Рассказовка", x = 292.91f, y = 482.60f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_580", apiId = 580, name = "Пыхтино", x = 268.91f, y = 492.88f, lines = listOf("13"), isInterchange = false),
+                MetroStation(id = "13_581", apiId = 581, name = "Аэропорт Внуково", x = 263.23f, y = 514.49f, lines = listOf("13"), isInterchange = false),
+            ),
         ),
+
         MetroLine(
             id = "9",
             number = "9",
-            name = "Серпуховско-Тимирязевская",
-            color = 0xFF8A8F99L,
-            textColor = 0xFF101418L,
-            stations = listOf(
-                MetroStation(
-                    id = "9_altufevo",
-                    name = "Алтуфьево",
-                    x = 385.00f,
-                    y = 38.00f,
-                    lines = listOf("9"),
-                    district = "Алтуфьевский"
-                ),
-                MetroStation(
-                    id = "9_vladykino",
-                    name = "Владыкино",
-                    x = 433.16f,
-                    y = 90.74f,
-                    lines = listOf("9", "14"),
-                    isInterchange = true,
-                    district = "Отрадное"
-                ),
-                MetroStation(
-                    id = "9_petrovsko_razumovskaya",
-                    name = "Петровско-Разумовская",
-                    x = 464.10f,
-                    y = 114.10f,
-                    lines = listOf("9", "10"),
-                    isInterchange = true,
-                    district = "Тимирязевский"
-                ),
-                MetroStation(
-                    id = "9_savyolovskaya",
-                    name = "Савёловская",
-                    x = 495.00f,
-                    y = 153.50f,
-                    lines = listOf("9", "11"),
-                    isInterchange = true,
-                    district = "Бутырский"
-                ),
-                MetroStation(
-                    id = "9_mendeleevskaya",
-                    name = "Менделеевская",
-                    x = 416.22f,
-                    y = 286.22f,
-                    lines = listOf("5", "9"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "9_chekhovskaya",
-                    name = "Чеховская",
-                    x = 459.76f,
-                    y = 323.60f,
-                    lines = listOf("2", "7", "9"),
-                    isInterchange = true,
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "9_borovitskaya",
-                    name = "Боровицкая",
-                    x = 458.00f,
-                    y = 395.50f,
-                    lines = listOf("1", "3", "4", "9"),
-                    isInterchange = true,
-                    district = "Арбат"
-                ),
-                MetroStation(
-                    id = "9_serpukhovskaya",
-                    name = "Серпуховская",
-                    x = 535.99f,
-                    y = 493.67f,
-                    lines = listOf("5", "9"),
-                    isInterchange = true,
-                    district = "Замоскворечье"
-                ),
-                MetroStation(
-                    id = "9_sevastopolskaya",
-                    name = "Севастопольская",
-                    x = 508.10f,
-                    y = 664.10f,
-                    lines = listOf("9"),
-                    district = "Зюзино"
-                ),
-                MetroStation(
-                    id = "9_chertanovskaya",
-                    name = "Чертановская",
-                    x = 526.00f,
-                    y = 706.00f,
-                    lines = listOf("9"),
-                    district = "Чертаново Северное"
-                ),
-                MetroStation(
-                    id = "9_prazhskaya",
-                    name = "Пражская",
-                    x = 541.00f,
-                    y = 727.00f,
-                    lines = listOf("9"),
-                    district = "Чертаново Южное"
-                ),
-                MetroStation(
-                    id = "9_bulvar_dmitriya_donskogo",
-                    name = "Бульвар Дмитрия Донского",
-                    x = 557.00f,
-                    y = 745.00f,
-                    lines = listOf("9"),
-                    district = "Чертаново Южное"
-                )
-            ),
+            name = "Калининская",
+            color = 0xFFFFDD00L,
+            textColor = 0xFF000000L,
             isCircle = false,
-            description = "Северо-южная линия от Алтуфьева через Савёловскую и Серпуховскую к Бульвару Дмитрия Донского."
+            description = "Официальная схема MosMetro · 8 станций",
+            stations = listOf(
+                MetroStation(id = "9_236", apiId = 236, name = "Новокосино", x = 637.57f, y = 353.35f, lines = listOf("37", "9"), isInterchange = true),
+                MetroStation(id = "9_237", apiId = 237, name = "Новогиреево", x = 606.85f, y = 347.19f, lines = listOf("37", "9"), isInterchange = true),
+                MetroStation(id = "9_238", apiId = 238, name = "Перово", x = 584.73f, y = 347.45f, lines = listOf("9"), isInterchange = false),
+                MetroStation(id = "9_239", apiId = 239, name = "Шоссе Энтузиастов", x = 563.42f, y = 339.15f, lines = listOf("16", "9"), isInterchange = true),
+                MetroStation(id = "9_240", apiId = 240, name = "Авиамоторная", x = 540.58f, y = 347.05f, lines = listOf("11", "36", "9"), isInterchange = true),
+                MetroStation(id = "9_241", apiId = 241, name = "Площадь Ильича", x = 517.50f, y = 351.98f, lines = listOf("10", "15", "37", "9"), isInterchange = true),
+                MetroStation(id = "9_242", apiId = 242, name = "Марксистская", x = 501.69f, y = 359.63f, lines = listOf("6", "8", "9"), isInterchange = true),
+                MetroStation(id = "9_243", apiId = 243, name = "Третьяковская", x = 481.69f, y = 359.58f, lines = listOf("2", "5", "9"), isInterchange = true),
+            ),
         ),
+
         MetroLine(
             id = "10",
             number = "10",
             name = "Люблинско-Дмитровская",
-            color = 0xFFA2D045L,
-            textColor = 0xFF101418L,
-            stations = listOf(
-                MetroStation(
-                    id = "10_seligerskaya",
-                    name = "Селигерская",
-                    x = 448.00f,
-                    y = 42.00f,
-                    lines = listOf("10"),
-                    district = "Дмитровский"
-                ),
-                MetroStation(
-                    id = "10_petrovsko_razumovskaya",
-                    name = "Петровско-Разумовская",
-                    x = 471.90f,
-                    y = 121.90f,
-                    lines = listOf("9", "10"),
-                    isInterchange = true,
-                    district = "Тимирязевский"
-                ),
-                MetroStation(
-                    id = "10_maryina_roshcha",
-                    name = "Марьина Роща",
-                    x = 575.25f,
-                    y = 183.24f,
-                    lines = listOf("10", "11"),
-                    isInterchange = true,
-                    district = "Марьина Роща"
-                ),
-                MetroStation(
-                    id = "10_dostoevskaya",
-                    name = "Достоевская",
-                    x = 560.00f,
-                    y = 246.00f,
-                    lines = listOf("10"),
-                    district = "Тверской"
-                ),
-                MetroStation(
-                    id = "10_trubnaya",
-                    name = "Трубная",
-                    x = 553.00f,
-                    y = 285.00f,
-                    lines = listOf("10"),
-                    district = "Мещанский"
-                ),
-                MetroStation(
-                    id = "10_sretensky_bulvar",
-                    name = "Сретенский бульвар",
-                    x = 546.24f,
-                    y = 323.60f,
-                    lines = listOf("1", "6", "10"),
-                    isInterchange = true,
-                    district = "Красносельский"
-                ),
-                MetroStation(
-                    id = "10_chkalovskaya",
-                    name = "Чкаловская",
-                    x = 626.01f,
-                    y = 334.31f,
-                    lines = listOf("3", "5", "10"),
-                    isInterchange = true,
-                    district = "Басманный"
-                ),
-                MetroStation(
-                    id = "10_rimskaya",
-                    name = "Римская",
-                    x = 654.10f,
-                    y = 409.10f,
-                    lines = listOf("8", "10"),
-                    isInterchange = true,
-                    district = "Таганский"
-                ),
-                MetroStation(
-                    id = "10_dubrovka",
-                    name = "Дубровка",
-                    x = 655.00f,
-                    y = 535.00f,
-                    lines = listOf("10"),
-                    district = "Южнопортовый"
-                ),
-                MetroStation(
-                    id = "10_pechatniki",
-                    name = "Печатники",
-                    x = 600.00f,
-                    y = 654.00f,
-                    lines = listOf("10"),
-                    district = "Печатники"
-                ),
-                MetroStation(
-                    id = "10_lyublino",
-                    name = "Люблино",
-                    x = 680.00f,
-                    y = 692.00f,
-                    lines = listOf("10"),
-                    district = "Люблино"
-                ),
-                MetroStation(
-                    id = "10_zyablikovo",
-                    name = "Зябликово",
-                    x = 770.00f,
-                    y = 712.00f,
-                    lines = listOf("10"),
-                    district = "Зябликово"
-                )
-            ),
+            color = 0xFFB4CC04L,
+            textColor = 0xFF000000L,
             isCircle = false,
-            description = "Линия от Селигерской через Марьину Рощу и Чкаловскую к Люблину и Зябликову."
+            description = "Официальная схема MosMetro · 26 станций",
+            stations = listOf(
+                MetroStation(id = "10_579", apiId = 579, name = "Физтех", x = 430.09f, y = 151.96f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_578", apiId = 578, name = "Лианозово", x = 428.70f, y = 179.01f, lines = listOf("10", "14"), isInterchange = true),
+                MetroStation(id = "10_577", apiId = 577, name = "Яхромская", x = 429.33f, y = 197.76f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_244", apiId = 244, name = "Селигерская", x = 431.53f, y = 216.48f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_245", apiId = 245, name = "Верхние Лихоборы", x = 439.82f, y = 227.05f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_246", apiId = 246, name = "Окружная", x = 449.46f, y = 240.48f, lines = listOf("10", "14", "16"), isInterchange = true),
+                MetroStation(id = "10_247", apiId = 247, name = "Петровско-Разумовская", x = 447.50f, y = 252.59f, lines = listOf("10", "14", "36", "7"), isInterchange = true),
+                MetroStation(id = "10_248", apiId = 248, name = "Фонвизинская", x = 457.32f, y = 265.15f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_249", apiId = 249, name = "Бутырская", x = 466.87f, y = 276.04f, lines = listOf("10", "36"), isInterchange = true),
+                MetroStation(id = "10_250", apiId = 250, name = "Марьина Роща", x = 475.98f, y = 298.69f, lines = listOf("10", "11", "15", "37"), isInterchange = true),
+                MetroStation(id = "10_251", apiId = 251, name = "Достоевская", x = 474.09f, y = 312.40f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_252", apiId = 252, name = "Трубная", x = 479.23f, y = 328.30f, lines = listOf("10", "7"), isInterchange = true),
+                MetroStation(id = "10_253", apiId = 253, name = "Сретенский бульвар", x = 489.14f, y = 330.29f, lines = listOf("1", "10", "5"), isInterchange = true),
+                MetroStation(id = "10_255", apiId = 255, name = "Чкаловская", x = 503.63f, y = 341.85f, lines = listOf("10", "15", "3", "37", "6"), isInterchange = true),
+                MetroStation(id = "10_257", apiId = 257, name = "Римская", x = 516.27f, y = 352.95f, lines = listOf("10", "15", "37", "9"), isInterchange = true),
+                MetroStation(id = "10_259", apiId = 259, name = "Крестьянская застава", x = 507.57f, y = 369.24f, lines = listOf("10", "8"), isInterchange = true),
+                MetroStation(id = "10_261", apiId = 261, name = "Дубровка", x = 514.50f, y = 385.92f, lines = listOf("10", "16"), isInterchange = true),
+                MetroStation(id = "10_263", apiId = 263, name = "Кожуховская", x = 520.48f, y = 399.32f, lines = listOf("10", "16"), isInterchange = true),
+                MetroStation(id = "10_265", apiId = 265, name = "Печатники", x = 548.02f, y = 414.93f, lines = listOf("10", "11", "15"), isInterchange = true),
+                MetroStation(id = "10_267", apiId = 267, name = "Волжская", x = 565.86f, y = 417.74f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_268", apiId = 268, name = "Люблино", x = 569.56f, y = 435.88f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_270", apiId = 270, name = "Братиславская", x = 564.12f, y = 452.46f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_272", apiId = 272, name = "Марьино", x = 558.34f, y = 462.62f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_273", apiId = 273, name = "Борисово", x = 558.12f, y = 484.47f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_274", apiId = 274, name = "Шипиловская", x = 557.95f, y = 498.33f, lines = listOf("10"), isInterchange = false),
+                MetroStation(id = "10_275", apiId = 275, name = "Зябликово", x = 559.57f, y = 506.16f, lines = listOf("10", "2"), isInterchange = true),
+            ),
         ),
+
         MetroLine(
             id = "11",
             number = "11",
             name = "Большая кольцевая",
-            color = 0xFF00A99DL,
-            textColor = 0xFF101418L,
-            stations = listOf(
-                MetroStation(
-                    id = "11_kuntsevskaya",
-                    name = "Кунцевская",
-                    x = 124.80f,
-                    y = 392.00f,
-                    lines = listOf("3", "4", "11"),
-                    isInterchange = true,
-                    district = "Кунцево"
-                ),
-                MetroStation(
-                    id = "11_khoroshyovskaya",
-                    name = "Хорошёвская",
-                    x = 317.49f,
-                    y = 147.93f,
-                    lines = listOf("11", "14"),
-                    isInterchange = true,
-                    district = "Хорошёвский"
-                ),
-                MetroStation(
-                    id = "11_savyolovskaya",
-                    name = "Савёловская",
-                    x = 495.00f,
-                    y = 142.50f,
-                    lines = listOf("9", "11"),
-                    isInterchange = true,
-                    district = "Бутырский"
-                ),
-                MetroStation(
-                    id = "11_maryina_roshcha",
-                    name = "Марьина Роща",
-                    x = 580.75f,
-                    y = 192.76f,
-                    lines = listOf("10", "11"),
-                    isInterchange = true,
-                    district = "Марьина Роща"
-                ),
-                MetroStation(
-                    id = "11_rizhskaya",
-                    name = "Рижская",
-                    x = 620.20f,
-                    y = 233.50f,
-                    lines = listOf("6", "11"),
-                    isInterchange = true,
-                    district = "Алексеевский"
-                ),
-                MetroStation(
-                    id = "11_sokolniki",
-                    name = "Сокольники",
-                    x = 659.31f,
-                    y = 279.58f,
-                    lines = listOf("1", "11"),
-                    isInterchange = true,
-                    district = "Сокольники"
-                ),
-                MetroStation(
-                    id = "11_elektrozavodskaya",
-                    name = "Электрозаводская",
-                    x = 682.10f,
-                    y = 331.10f,
-                    lines = listOf("3", "11"),
-                    isInterchange = true,
-                    district = "Басманный"
-                ),
-                MetroStation(
-                    id = "11_aviamotornaya",
-                    name = "Авиамоторная",
-                    x = 699.50f,
-                    y = 419.00f,
-                    lines = listOf("8", "11"),
-                    isInterchange = true,
-                    district = "Нижегородский"
-                ),
-                MetroStation(
-                    id = "11_nizhegorodskaya",
-                    name = "Нижегородская",
-                    x = 716.49f,
-                    y = 569.85f,
-                    lines = listOf("11", "14", "15"),
-                    isInterchange = true,
-                    district = "Нижегородский"
-                ),
-                MetroStation(
-                    id = "11_tekstilshchiki",
-                    name = "Текстильщики",
-                    x = 643.90f,
-                    y = 627.90f,
-                    lines = listOf("7", "11"),
-                    isInterchange = true,
-                    district = "Текстильщики"
-                ),
-                MetroStation(
-                    id = "11_kashirskaya",
-                    name = "Каширская",
-                    x = 561.90f,
-                    y = 680.10f,
-                    lines = listOf("2", "11"),
-                    isInterchange = true,
-                    district = "Москворечье-Сабурово"
-                ),
-                MetroStation(
-                    id = "11_michurinsky_prospekt",
-                    name = "Мичуринский проспект",
-                    x = 332.00f,
-                    y = 610.30f,
-                    lines = listOf("8A", "11"),
-                    isInterchange = true,
-                    district = "Раменки"
-                )
-            ),
+            color = 0xFF87CCCFL,
+            textColor = 0xFF000000L,
             isCircle = true,
-            description = "Большая кольцевая линия — крупнейшая петля метро, связывающая почти все радиальные направления."
+            description = "Официальная схема MosMetro · 29 станций",
+            stations = listOf(
+                MetroStation(id = "11_402", apiId = 402, name = "Савёловская", x = 456.06f, y = 299.49f, lines = listOf("11", "14", "37", "7"), isInterchange = true),
+                MetroStation(id = "11_403", apiId = 403, name = "Петровский парк", x = 436.44f, y = 302.07f, lines = listOf("11", "2"), isInterchange = true),
+                MetroStation(id = "11_404", apiId = 404, name = "ЦСКА", x = 420.94f, y = 307.64f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_405", apiId = 405, name = "Хорошёвская", x = 411.07f, y = 317.81f, lines = listOf("11", "16", "8"), isInterchange = true),
+                MetroStation(id = "11_409", apiId = 409, name = "Народное Ополчение", x = 390.47f, y = 319.22f, lines = listOf("11", "83"), isInterchange = true),
+                MetroStation(id = "11_410", apiId = 410, name = "Мнёвники", x = 381.59f, y = 335.99f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_422", apiId = 422, name = "Терехово", x = 374.03f, y = 351.02f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_423", apiId = 423, name = "Кунцевская", x = 365.11f, y = 373.38f, lines = listOf("11", "14", "3", "4"), isInterchange = true),
+                MetroStation(id = "11_424", apiId = 424, name = "Давыдково", x = 368.97f, y = 389.55f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_425", apiId = 425, name = "Аминьевская", x = 377.40f, y = 409.72f, lines = listOf("11", "37"), isInterchange = true),
+                MetroStation(id = "11_426", apiId = 426, name = "Мичуринский проспект", x = 390.62f, y = 420.08f, lines = listOf("11", "13"), isInterchange = true),
+                MetroStation(id = "11_427", apiId = 427, name = "Проспект Вернадского", x = 402.59f, y = 431.24f, lines = listOf("1", "11"), isInterchange = true),
+                MetroStation(id = "11_428", apiId = 428, name = "Новаторская", x = 414.56f, y = 441.26f, lines = listOf("11", "75"), isInterchange = true),
+                MetroStation(id = "11_429", apiId = 429, name = "Воронцовская", x = 425.76f, y = 453.92f, lines = listOf("11", "5"), isInterchange = true),
+                MetroStation(id = "11_430", apiId = 430, name = "Зюзино", x = 447.99f, y = 457.52f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_500", apiId = 500, name = "Марьина Роща", x = 475.79f, y = 294.63f, lines = listOf("10", "11", "15", "37"), isInterchange = true),
+                MetroStation(id = "11_499", apiId = 499, name = "Рижская", x = 487.05f, y = 300.41f, lines = listOf("11", "15", "5"), isInterchange = true),
+                MetroStation(id = "11_498", apiId = 498, name = "Сокольники", x = 516.91f, y = 303.89f, lines = listOf("1", "11", "36"), isInterchange = true),
+                MetroStation(id = "11_408", apiId = 408, name = "Электрозаводская", x = 532.53f, y = 313.20f, lines = listOf("11", "3", "36"), isInterchange = true),
+                MetroStation(id = "11_392", apiId = 392, name = "Лефортово", x = 533.54f, y = 332.35f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_393", apiId = 393, name = "Авиамоторная", x = 542.72f, y = 345.03f, lines = listOf("11", "36", "9"), isInterchange = true),
+                MetroStation(id = "11_493", apiId = 493, name = "Нижегородская", x = 548.97f, y = 369.60f, lines = listOf("11", "16", "17", "37"), isInterchange = true),
+                MetroStation(id = "11_494", apiId = 494, name = "Текстильщики", x = 548.38f, y = 398.08f, lines = listOf("11", "15", "8"), isInterchange = true),
+                MetroStation(id = "11_495", apiId = 495, name = "Печатники", x = 547.04f, y = 413.80f, lines = listOf("10", "11", "15"), isInterchange = true),
+                MetroStation(id = "11_496", apiId = 496, name = "Нагатинский Затон", x = 532.99f, y = 424.53f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_497", apiId = 497, name = "Кленовый бульвар", x = 517.74f, y = 436.05f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_271", apiId = 271, name = "Каширская", x = 495.75f, y = 459.13f, lines = listOf("11", "2"), isInterchange = true),
+                MetroStation(id = "11_269", apiId = 269, name = "Варшавская", x = 476.70f, y = 460.57f, lines = listOf("11"), isInterchange = false),
+                MetroStation(id = "11_266", apiId = 266, name = "Каховская", x = 462.73f, y = 460.75f, lines = listOf("11", "7"), isInterchange = true),
+            ),
         ),
+
         MetroLine(
-            id = "14",
-            number = "14",
-            name = "Московское центральное кольцо",
-            color = 0xFFD6002FL,
+            id = "12",
+            number = "12",
+            name = "Бутовская",
+            color = 0xFFBAC8E8L,
+            textColor = 0xFF000000L,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 7 станций",
+            stations = listOf(
+                MetroStation(id = "12_277", apiId = 277, name = "Битцевский парк", x = 436.66f, y = 521.44f, lines = listOf("12", "5"), isInterchange = true),
+                MetroStation(id = "12_278", apiId = 278, name = "Лесопарковая", x = 450.88f, y = 543.00f, lines = listOf("12"), isInterchange = false),
+                MetroStation(id = "12_279", apiId = 279, name = "Улица Старокачаловская", x = 449.85f, y = 558.67f, lines = listOf("12", "7"), isInterchange = true),
+                MetroStation(id = "12_280", apiId = 280, name = "Улица Скобелевская", x = 434.71f, y = 581.98f, lines = listOf("12"), isInterchange = false),
+                MetroStation(id = "12_281", apiId = 281, name = "Бульвар Адмирала Ушакова", x = 426.96f, y = 585.21f, lines = listOf("12"), isInterchange = false),
+                MetroStation(id = "12_282", apiId = 282, name = "Улица Горчакова", x = 420.93f, y = 588.49f, lines = listOf("12"), isInterchange = false),
+                MetroStation(id = "12_283", apiId = 283, name = "Бунинская Аллея", x = 409.61f, y = 593.69f, lines = listOf("12"), isInterchange = false),
+            ),
+        ),
+
+        MetroLine(
+            id = "17",
+            number = "15",
+            name = "Некрасовская",
+            color = 0xFFEE7BAEL,
             textColor = 0xFFFFFFFFL,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 8 станций",
             stations = listOf(
-                MetroStation(
-                    id = "14_shosse_entuziastov",
-                    name = "Шоссе Энтузиастов",
-                    x = 807.48f,
-                    y = 408.20f,
-                    lines = listOf("8", "14"),
-                    isInterchange = true,
-                    district = "Соколиная Гора"
-                ),
-                MetroStation(
-                    id = "14_nizhegorodskaya",
-                    name = "Нижегородская",
-                    x = 728.54f,
-                    y = 573.08f,
-                    lines = listOf("11", "14", "15"),
-                    isInterchange = true,
-                    district = "Нижегородский"
-                ),
-                MetroStation(
-                    id = "14_avtozavodskaya",
-                    name = "Автозаводская",
-                    x = 543.21f,
-                    y = 641.83f,
-                    lines = listOf("2", "14"),
-                    isInterchange = true,
-                    district = "Даниловский"
-                ),
-                MetroStation(
-                    id = "14_ploshchad_gagarina",
-                    name = "Площадь Гагарина",
-                    x = 445.13f,
-                    y = 645.73f,
-                    lines = listOf("14"),
-                    district = "Гагаринский"
-                ),
-                MetroStation(
-                    id = "14_luzhniki",
-                    name = "Лужники",
-                    x = 276.56f,
-                    y = 567.99f,
-                    lines = listOf("14"),
-                    district = "Хамовники"
-                ),
-                MetroStation(
-                    id = "14_kutuzovskaya",
-                    name = "Кутузовская",
-                    x = 194.77f,
-                    y = 448.47f,
-                    lines = listOf("4", "14"),
-                    isInterchange = true,
-                    district = "Дорогомилово"
-                ),
-                MetroStation(
-                    id = "14_delovoy_tsentr",
-                    name = "Деловой центр",
-                    x = 183.38f,
-                    y = 320.42f,
-                    lines = listOf("8A", "14"),
-                    isInterchange = true,
-                    district = "Пресненский"
-                ),
-                MetroStation(
-                    id = "14_shelepikha",
-                    name = "Шелепиха",
-                    x = 232.02f,
-                    y = 221.62f,
-                    lines = listOf("14"),
-                    district = "Пресненский"
-                ),
-                MetroStation(
-                    id = "14_khoroshyovo",
-                    name = "Хорошёво",
-                    x = 311.03f,
-                    y = 139.03f,
-                    lines = listOf("11", "14"),
-                    isInterchange = true,
-                    district = "Хорошёвский"
-                ),
-                MetroStation(
-                    id = "14_vladykino",
-                    name = "Владыкино",
-                    x = 435.44f,
-                    y = 101.50f,
-                    lines = listOf("9", "14"),
-                    isInterchange = true,
-                    district = "Отрадное"
-                ),
-                MetroStation(
-                    id = "14_botanichesky_sad",
-                    name = "Ботанический сад",
-                    x = 616.32f,
-                    y = 115.49f,
-                    lines = listOf("6", "14"),
-                    isInterchange = true,
-                    district = "Ростокино"
-                ),
-                MetroStation(
-                    id = "14_bulvar_rokossovskogo",
-                    name = "Бульвар Рокоссовского",
-                    x = 768.90f,
-                    y = 232.75f,
-                    lines = listOf("1", "14"),
-                    isInterchange = true,
-                    district = "Богородское"
-                )
+                MetroStation(id = "17_394", apiId = 394, name = "Нижегородская", x = 549.64f, y = 369.96f, lines = listOf("11", "16", "17", "37"), isInterchange = true),
+                MetroStation(id = "17_395", apiId = 395, name = "Стахановская", x = 563.33f, y = 375.58f, lines = listOf("17"), isInterchange = false),
+                MetroStation(id = "17_396", apiId = 396, name = "Окская", x = 582.99f, y = 385.84f, lines = listOf("17"), isInterchange = false),
+                MetroStation(id = "17_397", apiId = 397, name = "Юго-Восточная", x = 606.62f, y = 401.52f, lines = listOf("17"), isInterchange = false),
+                MetroStation(id = "17_398", apiId = 398, name = "Косино", x = 628.04f, y = 403.48f, lines = listOf("17", "36", "8"), isInterchange = true),
+                MetroStation(id = "17_399", apiId = 399, name = "Улица Дмитриевского", x = 646.08f, y = 394.72f, lines = listOf("17"), isInterchange = false),
+                MetroStation(id = "17_400", apiId = 400, name = "Лухмановская", x = 660.66f, y = 396.46f, lines = listOf("17"), isInterchange = false),
+                MetroStation(id = "17_401", apiId = 401, name = "Некрасовка", x = 677.36f, y = 401.39f, lines = listOf("17"), isInterchange = false),
             ),
-            isCircle = true,
-            description = "Московское центральное кольцо — наземная окружность вокруг центра с удобными пересадками на метро."
         ),
+
+        MetroLine(
+            id = "75",
+            number = "16",
+            name = "Троицкая",
+            color = 0xFF007762L,
+            textColor = 0xFFFFFFFFL,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 11 станций",
+            stations = listOf(
+                MetroStation(id = "75_666", apiId = 666, name = "ЗИЛ", x = 494.33f, y = 410.09f, lines = listOf("16", "75"), isInterchange = true),
+                MetroStation(id = "75_665", apiId = 665, name = "Крымская", x = 470.82f, y = 418.29f, lines = listOf("16", "75"), isInterchange = true),
+                MetroStation(id = "75_664", apiId = 664, name = "Академическая", x = 449.27f, y = 421.39f, lines = listOf("5", "75"), isInterchange = true),
+                MetroStation(id = "75_663", apiId = 663, name = "Вавиловская", x = 426.88f, y = 423.74f, lines = listOf("75"), isInterchange = false),
+                MetroStation(id = "75_634", apiId = 634, name = "Новаторская", x = 415.68f, y = 442.29f, lines = listOf("11", "75"), isInterchange = true),
+                MetroStation(id = "75_635", apiId = 635, name = "Университет Дружбы Народов", x = 405.07f, y = 466.14f, lines = listOf("75"), isInterchange = false),
+                MetroStation(id = "75_636", apiId = 636, name = "Генерала Тюленева", x = 391.10f, y = 491.50f, lines = listOf("75"), isInterchange = false),
+                MetroStation(id = "75_637", apiId = 637, name = "Тютчевская", x = 388.10f, y = 500.08f, lines = listOf("75"), isInterchange = false),
+                MetroStation(id = "75_639", apiId = 639, name = "Корниловская", x = 386.74f, y = 524.15f, lines = listOf("75"), isInterchange = false),
+                MetroStation(id = "75_640", apiId = 640, name = "Коммунарка", x = 379.09f, y = 552.21f, lines = listOf("75"), isInterchange = false),
+                MetroStation(id = "75_641", apiId = 641, name = "Новомосковская", x = 377.69f, y = 567.04f, lines = listOf("1", "75"), isInterchange = true),
+            ),
+        ),
+
+        MetroLine(
+            id = "83",
+            number = "17",
+            name = "Рублёво-Архангельская",
+            color = 0xFF585F67L,
+            textColor = 0xFFFFFFFFL,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 5 станций",
+            stations = listOf(
+                MetroStation(id = "83_686", apiId = 686, name = "Деловой центр", x = 424.56f, y = 349.95f, lines = listOf("13", "4", "83"), isInterchange = true),
+                MetroStation(id = "83_687", apiId = 687, name = "Шелепиха", x = 417.07f, y = 341.02f, lines = listOf("16", "83"), isInterchange = true),
+                MetroStation(id = "83_688", apiId = 688, name = "Звенигородская", x = 406.35f, y = 330.22f, lines = listOf("83"), isInterchange = false),
+                MetroStation(id = "83_689", apiId = 689, name = "Народное Ополчение", x = 390.47f, y = 319.22f, lines = listOf("11", "83"), isInterchange = true),
+                MetroStation(id = "83_690", apiId = 690, name = "Бульвар Генерала Карбышева", x = 382.66f, y = 309.45f, lines = listOf("83"), isInterchange = false),
+            ),
+        ),
+
+        MetroLine(
+            id = "16",
+            number = "14",
+            name = "МЦК",
+            color = 0xFFD41317L,
+            textColor = 0xFFFFFFFFL,
+            isCircle = true,
+            description = "Официальная схема MosMetro · 31 станция",
+            stations = listOf(
+                MetroStation(id = "16_338", apiId = 338, name = "Ботанический сад", x = 490.91f, y = 238.28f, lines = listOf("16", "5"), isInterchange = true),
+                MetroStation(id = "16_340", apiId = 340, name = "Ростокино", x = 509.46f, y = 245.98f, lines = listOf("16"), isInterchange = false),
+                MetroStation(id = "16_342", apiId = 342, name = "Белокаменная", x = 531.34f, y = 257.11f, lines = listOf("16"), isInterchange = false),
+                MetroStation(id = "16_345", apiId = 345, name = "Бульвар Рокоссовского", x = 554.40f, y = 272.92f, lines = listOf("1", "16"), isInterchange = true),
+                MetroStation(id = "16_347", apiId = 347, name = "Локомотив", x = 559.79f, y = 287.99f, lines = listOf("1", "16"), isInterchange = true),
+                MetroStation(id = "16_349", apiId = 349, name = "Измайлово", x = 557.95f, y = 303.75f, lines = listOf("16", "3"), isInterchange = true),
+                MetroStation(id = "16_351", apiId = 351, name = "Соколиная гора", x = 559.42f, y = 325.88f, lines = listOf("16"), isInterchange = false),
+                MetroStation(id = "16_353", apiId = 353, name = "Шоссе Энтузиастов", x = 560.02f, y = 338.60f, lines = listOf("16", "9"), isInterchange = true),
+                MetroStation(id = "16_355", apiId = 355, name = "Андроновка", x = 553.88f, y = 353.08f, lines = listOf("16", "36"), isInterchange = true),
+                MetroStation(id = "16_357", apiId = 357, name = "Нижегородская", x = 548.35f, y = 369.05f, lines = listOf("11", "16", "17", "37"), isInterchange = true),
+                MetroStation(id = "16_359", apiId = 359, name = "Новохохловская", x = 540.92f, y = 378.59f, lines = listOf("15", "16"), isInterchange = true),
+                MetroStation(id = "16_361", apiId = 361, name = "Угрешская", x = 527.08f, y = 385.79f, lines = listOf("16", "8"), isInterchange = true),
+                MetroStation(id = "16_390", apiId = 390, name = "Владыкино", x = 458.94f, y = 236.52f, lines = listOf("16", "7"), isInterchange = true),
+                MetroStation(id = "16_389", apiId = 389, name = "Окружная", x = 447.63f, y = 235.17f, lines = listOf("10", "14", "16"), isInterchange = true),
+                MetroStation(id = "16_388", apiId = 388, name = "Лихоборы", x = 433.68f, y = 236.83f, lines = listOf("16", "36"), isInterchange = true),
+                MetroStation(id = "16_387", apiId = 387, name = "Коптево", x = 413.58f, y = 245.00f, lines = listOf("16"), isInterchange = false),
+                MetroStation(id = "16_386", apiId = 386, name = "Балтийская", x = 396.74f, y = 262.21f, lines = listOf("15", "16", "2"), isInterchange = true),
+                MetroStation(id = "16_385", apiId = 385, name = "Стрешнево", x = 391.78f, y = 275.41f, lines = listOf("15", "16", "2"), isInterchange = true),
+                MetroStation(id = "16_384", apiId = 384, name = "Панфиловская", x = 400.05f, y = 293.48f, lines = listOf("16", "8"), isInterchange = true),
+                MetroStation(id = "16_383", apiId = 383, name = "Зорге", x = 401.88f, y = 303.86f, lines = listOf("16", "8"), isInterchange = true),
+                MetroStation(id = "16_382", apiId = 382, name = "Хорошёво", x = 404.74f, y = 317.35f, lines = listOf("11", "16", "8"), isInterchange = true),
+                MetroStation(id = "16_381", apiId = 381, name = "Шелепиха", x = 417.07f, y = 341.02f, lines = listOf("16", "83"), isInterchange = true),
+                MetroStation(id = "16_380", apiId = 380, name = "Москва-Сити", x = 420.98f, y = 352.18f, lines = listOf("14", "16", "37", "4"), isInterchange = true),
+                MetroStation(id = "16_379", apiId = 379, name = "Кутузовская", x = 422.08f, y = 360.27f, lines = listOf("16", "37", "4"), isInterchange = true),
+                MetroStation(id = "16_377", apiId = 377, name = "Лужники", x = 439.21f, y = 382.35f, lines = listOf("1", "16"), isInterchange = true),
+                MetroStation(id = "16_375", apiId = 375, name = "Площадь Гагарина", x = 456.04f, y = 398.31f, lines = listOf("16", "5"), isInterchange = true),
+                MetroStation(id = "16_372", apiId = 372, name = "Крымская", x = 468.61f, y = 418.12f, lines = listOf("16", "75"), isInterchange = true),
+                MetroStation(id = "16_370", apiId = 370, name = "Верхние Котлы", x = 476.78f, y = 418.02f, lines = listOf("16", "7"), isInterchange = true),
+                MetroStation(id = "16_368", apiId = 368, name = "ЗИЛ", x = 497.04f, y = 408.02f, lines = listOf("16", "75"), isInterchange = true),
+                MetroStation(id = "16_366", apiId = 366, name = "Автозаводская", x = 505.06f, y = 400.16f, lines = listOf("16", "2"), isInterchange = true),
+                MetroStation(id = "16_364", apiId = 364, name = "Дубровка", x = 514.76f, y = 392.20f, lines = listOf("10", "16"), isInterchange = true),
+            ),
+        ),
+
+        MetroLine(
+            id = "14",
+            number = "D1",
+            name = "МЦД-1",
+            color = 0xFFF7A600L,
+            textColor = 0xFF000000L,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 26 станций",
+            stations = listOf(
+                MetroStation(id = "14_290", apiId = 290, name = "Лобня", x = 390.20f, y = 45.00f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_292", apiId = 292, name = "Шереметьевская", x = 399.30f, y = 79.23f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_295", apiId = 295, name = "Хлебниково", x = 403.06f, y = 94.14f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_297", apiId = 297, name = "Водники", x = 408.26f, y = 115.43f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_299", apiId = 299, name = "Долгопрудная", x = 413.46f, y = 131.07f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_301", apiId = 301, name = "Новодачная", x = 418.20f, y = 147.71f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_302", apiId = 302, name = "Марк", x = 424.86f, y = 170.67f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_304", apiId = 304, name = "Лианозово", x = 432.50f, y = 177.57f, lines = listOf("10", "14"), isInterchange = true),
+                MetroStation(id = "14_307", apiId = 307, name = "Бескудниково", x = 444.25f, y = 199.19f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_309", apiId = 309, name = "Дегунино", x = 447.58f, y = 215.58f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_310", apiId = 310, name = "Окружная", x = 448.34f, y = 235.97f, lines = listOf("10", "14", "16"), isInterchange = true),
+                MetroStation(id = "14_674", apiId = 674, name = "Петровско-Разумовская", x = 450.49f, y = 249.64f, lines = listOf("10", "14", "36", "7"), isInterchange = true),
+                MetroStation(id = "14_311", apiId = 311, name = "Тимирязевская", x = 449.36f, y = 268.94f, lines = listOf("14", "7"), isInterchange = true),
+                MetroStation(id = "14_312", apiId = 312, name = "Савёловская", x = 458.07f, y = 296.88f, lines = listOf("11", "14", "37", "7"), isInterchange = true),
+                MetroStation(id = "14_313", apiId = 313, name = "Белорусская", x = 452.29f, y = 317.85f, lines = listOf("14", "2", "37", "6"), isInterchange = true),
+                MetroStation(id = "14_314", apiId = 314, name = "Беговая", x = 432.87f, y = 321.99f, lines = listOf("14", "8"), isInterchange = true),
+                MetroStation(id = "14_315", apiId = 315, name = "Москва-Сити", x = 420.21f, y = 345.67f, lines = listOf("14", "16", "37", "4"), isInterchange = true),
+                MetroStation(id = "14_316", apiId = 316, name = "Фили", x = 409.72f, y = 355.53f, lines = listOf("14", "4"), isInterchange = true),
+                MetroStation(id = "14_317", apiId = 317, name = "Славянский бульвар", x = 382.32f, y = 371.40f, lines = listOf("14", "3"), isInterchange = true),
+                MetroStation(id = "14_318", apiId = 318, name = "Кунцевская", x = 367.10f, y = 375.47f, lines = listOf("11", "14", "3", "4"), isInterchange = true),
+                MetroStation(id = "14_319", apiId = 319, name = "Рабочий посёлок", x = 347.20f, y = 375.56f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_320", apiId = 320, name = "Сетунь", x = 333.47f, y = 379.24f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_321", apiId = 321, name = "Немчиновка", x = 316.38f, y = 390.02f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_322", apiId = 322, name = "Сколково", x = 294.76f, y = 410.66f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_323", apiId = 323, name = "Баковка", x = 279.83f, y = 426.62f, lines = listOf("14"), isInterchange = false),
+                MetroStation(id = "14_324", apiId = 324, name = "Одинцово", x = 259.10f, y = 438.27f, lines = listOf("14"), isInterchange = false),
+            ),
+        ),
+
         MetroLine(
             id = "15",
-            number = "15",
-            name = "Некрасовская",
-            color = 0xFFDE64A1L,
-            textColor = 0xFF101418L,
-            stations = listOf(
-                MetroStation(
-                    id = "15_nizhegorodskaya",
-                    name = "Нижегородская",
-                    x = 725.31f,
-                    y = 561.04f,
-                    lines = listOf("11", "14", "15"),
-                    isInterchange = true,
-                    district = "Нижегородский"
-                ),
-                MetroStation(
-                    id = "15_stakhanovskaya",
-                    name = "Стахановская",
-                    x = 786.00f,
-                    y = 566.00f,
-                    lines = listOf("15"),
-                    district = "Рязанский"
-                ),
-                MetroStation(
-                    id = "15_okskaya",
-                    name = "Окская",
-                    x = 831.00f,
-                    y = 573.00f,
-                    lines = listOf("15"),
-                    district = "Рязанский"
-                ),
-                MetroStation(
-                    id = "15_yugo_vostochnaya",
-                    name = "Юго-Восточная",
-                    x = 874.00f,
-                    y = 584.00f,
-                    lines = listOf("15"),
-                    district = "Выхино-Жулебино"
-                ),
-                MetroStation(
-                    id = "15_kosino",
-                    name = "Косино",
-                    x = 911.00f,
-                    y = 602.00f,
-                    lines = listOf("15"),
-                    district = "Косино-Ухтомский"
-                ),
-                MetroStation(
-                    id = "15_ulitsa_dmitrievskogo",
-                    name = "Улица Дмитриевского",
-                    x = 940.00f,
-                    y = 622.00f,
-                    lines = listOf("15"),
-                    district = "Косино-Ухтомский"
-                ),
-                MetroStation(
-                    id = "15_lukhmanovskaya",
-                    name = "Лухмановская",
-                    x = 964.00f,
-                    y = 641.00f,
-                    lines = listOf("15"),
-                    district = "Некрасовка"
-                ),
-                MetroStation(
-                    id = "15_nekrasovka",
-                    name = "Некрасовка",
-                    x = 982.00f,
-                    y = 659.00f,
-                    lines = listOf("15"),
-                    district = "Некрасовка"
-                )
-            ),
+            number = "D2",
+            name = "МЦД-2",
+            color = 0xFFE94282L,
+            textColor = 0xFFFFFFFFL,
             isCircle = false,
-            description = "Некрасовская линия: от Нижегородской через Косино к Некрасовке на юго-востоке Москвы."
+            description = "Официальная схема MosMetro · 37 станций",
+            stations = listOf(
+                MetroStation(id = "15_325", apiId = 325, name = "Нахабино", x = 195.61f, y = 243.17f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_326", apiId = 326, name = "Аникеевка", x = 218.38f, y = 254.30f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_327", apiId = 327, name = "Опалиха", x = 235.61f, y = 264.21f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_328", apiId = 328, name = "Красногорская", x = 272.51f, y = 274.21f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_329", apiId = 329, name = "Павшино", x = 296.25f, y = 273.96f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_330", apiId = 330, name = "Пенягино", x = 309.96f, y = 264.83f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_331", apiId = 331, name = "Волоколамская", x = 324.81f, y = 253.97f, lines = listOf("15", "3"), isInterchange = true),
+                MetroStation(id = "15_332", apiId = 332, name = "Трикотажная", x = 334.63f, y = 253.07f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_333", apiId = 333, name = "Тушинская", x = 361.56f, y = 259.75f, lines = listOf("15", "8"), isInterchange = true),
+                MetroStation(id = "15_334", apiId = 334, name = "Щукинская", x = 374.42f, y = 278.23f, lines = listOf("15", "8"), isInterchange = true),
+                MetroStation(id = "15_335", apiId = 335, name = "Стрешнево", x = 392.29f, y = 273.48f, lines = listOf("15", "16", "2"), isInterchange = true),
+                MetroStation(id = "15_336", apiId = 336, name = "Красный Балтиец", x = 417.17f, y = 273.26f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_337", apiId = 337, name = "Гражданская", x = 435.24f, y = 284.95f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_339", apiId = 339, name = "Дмитровская", x = 454.20f, y = 281.18f, lines = listOf("15", "7"), isInterchange = true),
+                MetroStation(id = "15_501", apiId = 501, name = "Марьина Роща", x = 477.49f, y = 290.25f, lines = listOf("10", "11", "15", "37"), isInterchange = true),
+                MetroStation(id = "15_341", apiId = 341, name = "Рижская", x = 490.21f, y = 298.07f, lines = listOf("11", "15", "5"), isInterchange = true),
+                MetroStation(id = "15_343", apiId = 343, name = "Площадь трёх вокзалов", x = 498.46f, y = 318.73f, lines = listOf("1", "15", "37", "6"), isInterchange = true),
+                MetroStation(id = "15_344", apiId = 344, name = "Курская", x = 505.50f, y = 339.08f, lines = listOf("10", "15", "3", "37", "6"), isInterchange = true),
+                MetroStation(id = "15_346", apiId = 346, name = "Москва-Товарная", x = 522.90f, y = 354.26f, lines = listOf("10", "15", "37", "9"), isInterchange = true),
+                MetroStation(id = "15_348", apiId = 348, name = "Калитники", x = 531.56f, y = 367.39f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_350", apiId = 350, name = "Новохохловская", x = 538.81f, y = 378.33f, lines = listOf("15", "16"), isInterchange = true),
+                MetroStation(id = "15_352", apiId = 352, name = "Текстильщики", x = 549.17f, y = 397.14f, lines = listOf("11", "15", "8"), isInterchange = true),
+                MetroStation(id = "15_445", apiId = 445, name = "Печатники", x = 550.80f, y = 414.52f, lines = listOf("10", "11", "15"), isInterchange = true),
+                MetroStation(id = "15_354", apiId = 354, name = "Люблино", x = 552.08f, y = 423.63f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_356", apiId = 356, name = "Депо", x = 548.16f, y = 436.43f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_358", apiId = 358, name = "Перерва", x = 541.02f, y = 451.06f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_360", apiId = 360, name = "Курьяново", x = 530.54f, y = 464.78f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_362", apiId = 362, name = "Москворечье", x = 523.56f, y = 474.29f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_363", apiId = 363, name = "Царицыно", x = 510.23f, y = 500.03f, lines = listOf("15", "2"), isInterchange = true),
+                MetroStation(id = "15_365", apiId = 365, name = "Покровское", x = 485.63f, y = 518.86f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_367", apiId = 367, name = "Красный Строитель", x = 474.90f, y = 533.60f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_369", apiId = 369, name = "Битца", x = 472.64f, y = 554.85f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_371", apiId = 371, name = "Бутово", x = 446.01f, y = 589.65f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_373", apiId = 373, name = "Щербинка", x = 440.61f, y = 625.13f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_374", apiId = 374, name = "Остафьево", x = 436.76f, y = 648.20f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_376", apiId = 376, name = "Силикатная", x = 436.09f, y = 671.12f, lines = listOf("15"), isInterchange = false),
+                MetroStation(id = "15_378", apiId = 378, name = "Подольск", x = 442.83f, y = 715.00f, lines = listOf("15"), isInterchange = false),
+            ),
+        ),
+
+        MetroLine(
+            id = "36",
+            number = "D3",
+            name = "МЦД-3",
+            color = 0xFFEA5B0CL,
+            textColor = 0xFFFFFFFFL,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 39 станций",
+            stations = listOf(
+                MetroStation(id = "36_502", apiId = 502, name = "Зеленоград-Крюково", x = 187.53f, y = 83.18f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_503", apiId = 503, name = "Фирсановская", x = 238.63f, y = 106.15f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_504", apiId = 504, name = "Сходня", x = 269.68f, y = 118.93f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_505", apiId = 505, name = "Подрезково", x = 291.58f, y = 126.98f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_506", apiId = 506, name = "Новоподрезково", x = 304.55f, y = 133.78f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_507", apiId = 507, name = "Молжаниново", x = 323.06f, y = 147.51f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_508", apiId = 508, name = "Химки", x = 369.40f, y = 182.49f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_509", apiId = 509, name = "Левобережная", x = 380.50f, y = 191.02f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_510", apiId = 510, name = "Ховрино", x = 390.79f, y = 198.60f, lines = listOf("2", "36"), isInterchange = true),
+                MetroStation(id = "36_511", apiId = 511, name = "Грачёвская", x = 405.00f, y = 210.67f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_512", apiId = 512, name = "Моссельмаш", x = 416.52f, y = 220.15f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_513", apiId = 513, name = "Лихоборы", x = 434.11f, y = 233.33f, lines = listOf("16", "36"), isInterchange = true),
+                MetroStation(id = "36_514", apiId = 514, name = "Петровско-Разумовская", x = 444.67f, y = 245.71f, lines = listOf("10", "14", "36", "7"), isInterchange = true),
+                MetroStation(id = "36_515", apiId = 515, name = "Останкино", x = 467.07f, y = 270.54f, lines = listOf("10", "36"), isInterchange = true),
+                MetroStation(id = "36_628", apiId = 628, name = "Митьково", x = 512.12f, y = 308.10f, lines = listOf("1", "11", "36"), isInterchange = true),
+                MetroStation(id = "36_516", apiId = 516, name = "Электрозаводская", x = 533.24f, y = 313.01f, lines = listOf("11", "3", "36"), isInterchange = true),
+                MetroStation(id = "36_517", apiId = 517, name = "Сортировочная", x = 543.72f, y = 334.03f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_518", apiId = 518, name = "Авиамоторная", x = 543.68f, y = 347.60f, lines = listOf("11", "36", "9"), isInterchange = true),
+                MetroStation(id = "36_519", apiId = 519, name = "Андроновка", x = 555.05f, y = 353.73f, lines = listOf("16", "36"), isInterchange = true),
+                MetroStation(id = "36_520", apiId = 520, name = "Перово", x = 570.66f, y = 364.62f, lines = listOf("36", "37"), isInterchange = true),
+                MetroStation(id = "36_521", apiId = 521, name = "Плющево", x = 580.18f, y = 371.22f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_522", apiId = 522, name = "Вешняки", x = 593.04f, y = 380.39f, lines = listOf("36", "8"), isInterchange = true),
+                MetroStation(id = "36_523", apiId = 523, name = "Выхино", x = 605.29f, y = 387.96f, lines = listOf("36", "8"), isInterchange = true),
+                MetroStation(id = "36_524", apiId = 524, name = "Косино", x = 625.82f, y = 399.99f, lines = listOf("17", "36", "8"), isInterchange = true),
+                MetroStation(id = "36_525", apiId = 525, name = "Ухтомская", x = 637.07f, y = 408.08f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_526", apiId = 526, name = "Люберцы", x = 657.88f, y = 427.48f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_527", apiId = 527, name = "Панки", x = 675.91f, y = 442.56f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_528", apiId = 528, name = "Томилино", x = 693.74f, y = 457.65f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_529", apiId = 529, name = "Красково", x = 712.90f, y = 463.82f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_530", apiId = 530, name = "Малаховка", x = 730.81f, y = 469.61f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_531", apiId = 531, name = "Удельная", x = 753.55f, y = 482.15f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_532", apiId = 532, name = "Быково", x = 772.08f, y = 491.38f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_533", apiId = 533, name = "Ильинская", x = 791.19f, y = 503.60f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_534", apiId = 534, name = "Отдых", x = 812.64f, y = 520.26f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_535", apiId = 535, name = "Кратово", x = 830.06f, y = 531.71f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_536", apiId = 536, name = "Есенинская", x = 845.10f, y = 542.75f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_537", apiId = 537, name = "Фабричная", x = 858.90f, y = 553.33f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_538", apiId = 538, name = "Раменское", x = 871.53f, y = 561.40f, lines = listOf("36"), isInterchange = false),
+                MetroStation(id = "36_539", apiId = 539, name = "Ипподром", x = 880.93f, y = 568.31f, lines = listOf("36"), isInterchange = false),
+            ),
+        ),
+
+        MetroLine(
+            id = "37",
+            number = "D4",
+            name = "МЦД-4",
+            color = 0xFF45B384L,
+            textColor = 0xFFFFFFFFL,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 35 станций",
+            stations = listOf(
+                MetroStation(id = "37_540", apiId = 540, name = "Железнодорожная", x = 731.17f, y = 345.91f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_541", apiId = 541, name = "Ольгино", x = 712.24f, y = 346.76f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_542", apiId = 542, name = "Кучино", x = 695.56f, y = 346.42f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_543", apiId = 543, name = "Салтыковская", x = 674.22f, y = 339.85f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_544", apiId = 544, name = "Никольское", x = 658.16f, y = 337.71f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_545", apiId = 545, name = "Реутов", x = 631.02f, y = 347.03f, lines = listOf("37", "9"), isInterchange = true),
+                MetroStation(id = "37_546", apiId = 546, name = "Новогиреево", x = 607.45f, y = 355.21f, lines = listOf("37", "9"), isInterchange = true),
+                MetroStation(id = "37_547", apiId = 547, name = "Кусково", x = 591.43f, y = 360.89f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_548", apiId = 548, name = "Чухлинка", x = 570.94f, y = 367.97f, lines = listOf("36", "37"), isInterchange = true),
+                MetroStation(id = "37_549", apiId = 549, name = "Нижегородская", x = 549.17f, y = 368.01f, lines = listOf("11", "16", "17", "37"), isInterchange = true),
+                MetroStation(id = "37_550", apiId = 550, name = "Серп и Молот", x = 518.45f, y = 350.93f, lines = listOf("10", "15", "37", "9"), isInterchange = true),
+                MetroStation(id = "37_551", apiId = 551, name = "Курская", x = 505.55f, y = 339.28f, lines = listOf("10", "15", "3", "37", "6"), isInterchange = true),
+                MetroStation(id = "37_552", apiId = 552, name = "Площадь трёх вокзалов", x = 498.61f, y = 318.79f, lines = listOf("1", "15", "37", "6"), isInterchange = true),
+                MetroStation(id = "37_553", apiId = 553, name = "Марьина Роща", x = 477.46f, y = 290.25f, lines = listOf("10", "11", "15", "37"), isInterchange = true),
+                MetroStation(id = "37_554", apiId = 554, name = "Савёловская", x = 458.76f, y = 297.74f, lines = listOf("11", "14", "37", "7"), isInterchange = true),
+                MetroStation(id = "37_555", apiId = 555, name = "Белорусская", x = 452.35f, y = 317.78f, lines = listOf("14", "2", "37", "6"), isInterchange = true),
+                MetroStation(id = "37_556", apiId = 556, name = "Москва-Сити", x = 420.91f, y = 351.35f, lines = listOf("14", "16", "37", "4"), isInterchange = true),
+                MetroStation(id = "37_557", apiId = 557, name = "Кутузовская", x = 422.08f, y = 360.27f, lines = listOf("16", "37", "4"), isInterchange = true),
+                MetroStation(id = "37_558", apiId = 558, name = "Поклонная", x = 407.76f, y = 373.86f, lines = listOf("13", "3", "37"), isInterchange = true),
+                MetroStation(id = "37_559", apiId = 559, name = "Минская", x = 400.60f, y = 379.22f, lines = listOf("13", "37"), isInterchange = true),
+                MetroStation(id = "37_560", apiId = 560, name = "Матвеевская", x = 388.24f, y = 401.21f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_561", apiId = 561, name = "Аминьевская", x = 380.42f, y = 408.89f, lines = listOf("11", "37"), isInterchange = true),
+                MetroStation(id = "37_562", apiId = 562, name = "Очаково", x = 368.16f, y = 425.80f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_563", apiId = 563, name = "Мещерская", x = 351.23f, y = 444.82f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_564", apiId = 564, name = "Солнечная", x = 325.87f, y = 455.61f, lines = listOf("37", "38"), isInterchange = true),
+                MetroStation(id = "37_565", apiId = 565, name = "Переделкино", x = 305.99f, y = 456.88f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_566", apiId = 566, name = "Мичуринец", x = 280.82f, y = 468.48f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_567", apiId = 567, name = "Внуково", x = 250.58f, y = 465.23f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_568", apiId = 568, name = "Лесной Городок", x = 217.31f, y = 484.94f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_569", apiId = 569, name = "Толстопальцево", x = 196.30f, y = 513.05f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_570", apiId = 570, name = "Кокошкино", x = 186.86f, y = 521.95f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_571", apiId = 571, name = "Санино", x = 165.22f, y = 540.19f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_572", apiId = 572, name = "Крёкшино", x = 146.95f, y = 547.17f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_573", apiId = 573, name = "Победа", x = 135.88f, y = 560.71f, lines = listOf("37"), isInterchange = false),
+                MetroStation(id = "37_574", apiId = 574, name = "Апрелевка", x = 119.07f, y = 579.21f, lines = listOf("37"), isInterchange = false),
+            ),
+        ),
+
+        MetroLine(
+            id = "38",
+            number = "D4А",
+            name = "МЦД-4А",
+            color = 0xFF45B384L,
+            textColor = 0xFFFFFFFFL,
+            isCircle = false,
+            description = "Официальная схема MosMetro · 2 станции",
+            stations = listOf(
+                MetroStation(id = "38_575", apiId = 575, name = "Солнечная", x = 325.87f, y = 455.61f, lines = listOf("37", "38"), isInterchange = true),
+                MetroStation(id = "38_576", apiId = 576, name = "Новопеределкино", x = 323.71f, y = 477.06f, lines = listOf("38"), isInterchange = false),
+            ),
+        ),
+    )
+
+    val lineSummaries: List<MetroLineSummary> = lines.map { line ->
+        MetroLineSummary(
+            id = line.id,
+            number = line.number,
+            name = line.name,
+            color = line.color,
+            stationCount = line.stations.size,
+            description = line.description,
         )
-    )
-
-    /** Псевдоним для [lines] — на случай, если в UI удобнее обращаться к metroLines. */
-    val metroLines: List<MetroLine> get() = lines
-
-    /** Краткие сводки по всем линиям (по одной на линию, в том же порядке, что и [lines]). */
-    val lineSummaries: List<MetroLineSummary> = listOf(
-        MetroLineSummary(
-            id = "1",
-            number = "1",
-            name = "Сокольническая",
-            color = 0xFFE42320L,
-            stationCount = 12,
-            firstTrain = "05:30",
-            lastTrain = "01:00",
-            intervalSeconds = 90,
-            description = "Самая старая линия московского метро: соединяет северо-восток города с юго-западом через центр."
-        ),
-        MetroLineSummary(
-            id = "2",
-            number = "2",
-            name = "Замоскворецкая",
-            color = 0xFF2DBE2CL,
-            stationCount = 12,
-            firstTrain = "05:35",
-            lastTrain = "01:00",
-            intervalSeconds = 100,
-            description = "Диагональная линия север — юг: проходит через Тверскую, Театральную и Павелецкую, ведёт в Ховрино и Братеево."
-        ),
-        MetroLineSummary(
-            id = "3",
-            number = "3",
-            name = "Арбатско-Покровская",
-            color = 0xFF0072BAL,
-            stationCount = 12,
-            firstTrain = "05:30",
-            lastTrain = "01:00",
-            intervalSeconds = 105,
-            description = "Линия от Митино и Кунцева через Арбат и Площадь Революции к Измайлову и Щёлковской."
-        ),
-        MetroLineSummary(
-            id = "4",
-            number = "4",
-            name = "Филёвская",
-            color = 0xFF00A8E0L,
-            stationCount = 8,
-            firstTrain = "05:45",
-            lastTrain = "01:05",
-            intervalSeconds = 150,
-            description = "Лёгкая линия на западе города: связывает центр с Дорогомиловом, Филями и Кунцевом."
-        ),
-        MetroLineSummary(
-            id = "5",
-            number = "5",
-            name = "Кольцевая",
-            color = 0xFF8D5B2DL,
-            stationCount = 12,
-            firstTrain = "05:30",
-            lastTrain = "01:05",
-            intervalSeconds = 120,
-            description = "Кольцевая линия, опоясывающая центр и связывающая все радиальные направления."
-        ),
-        MetroLineSummary(
-            id = "6",
-            number = "6",
-            name = "Калужско-Рижская",
-            color = 0xFFF58220L,
-            stationCount = 12,
-            firstTrain = "05:35",
-            lastTrain = "01:00",
-            intervalSeconds = 110,
-            description = "Линия от Медведкова через ВДНХ и центр к Ясеневу и Новоясеневской."
-        ),
-        MetroLineSummary(
-            id = "7",
-            number = "7",
-            name = "Таганско-Краснопресненская",
-            color = 0xFFB61D8EL,
-            stationCount = 12,
-            firstTrain = "05:30",
-            lastTrain = "01:00",
-            intervalSeconds = 95,
-            description = "Диагональ северо-запад — юго-восток: от Планерной через Таганку к Выхину и Котельникам."
-        ),
-        MetroLineSummary(
-            id = "8",
-            number = "8",
-            name = "Калининская",
-            color = 0xFFFFD600L,
-            stationCount = 8,
-            firstTrain = "05:45",
-            lastTrain = "01:00",
-            intervalSeconds = 130,
-            description = "Восточная линия от Третьяковской через Авиамоторную к Новогирееву и Новокосину."
-        ),
-        MetroLineSummary(
-            id = "8A",
-            number = "8А",
-            name = "Солнцевская",
-            color = 0xFFF2B705L,
-            stationCount = 12,
-            firstTrain = "05:40",
-            lastTrain = "01:00",
-            intervalSeconds = 140,
-            description = "Солнцевская линия: от Делового центра через Парк Победы и Мичуринский проспект к аэропорту Внуково."
-        ),
-        MetroLineSummary(
-            id = "9",
-            number = "9",
-            name = "Серпуховско-Тимирязевская",
-            color = 0xFF8A8F99L,
-            stationCount = 12,
-            firstTrain = "05:30",
-            lastTrain = "01:00",
-            intervalSeconds = 100,
-            description = "Северо-южная линия от Алтуфьева через Савёловскую и Серпуховскую к Бульвару Дмитрия Донского."
-        ),
-        MetroLineSummary(
-            id = "10",
-            number = "10",
-            name = "Люблинско-Дмитровская",
-            color = 0xFFA2D045L,
-            stationCount = 12,
-            firstTrain = "05:35",
-            lastTrain = "01:00",
-            intervalSeconds = 115,
-            description = "Линия от Селигерской через Марьину Рощу и Чкаловскую к Люблину и Зябликову."
-        ),
-        MetroLineSummary(
-            id = "11",
-            number = "11",
-            name = "Большая кольцевая",
-            color = 0xFF00A99DL,
-            stationCount = 12,
-            firstTrain = "05:30",
-            lastTrain = "01:00",
-            intervalSeconds = 120,
-            description = "Большая кольцевая линия — крупнейшая петля метро, связывающая почти все радиальные направления."
-        ),
-        MetroLineSummary(
-            id = "14",
-            number = "14",
-            name = "Московское центральное кольцо",
-            color = 0xFFD6002FL,
-            stationCount = 12,
-            firstTrain = "05:30",
-            lastTrain = "01:00",
-            intervalSeconds = 150,
-            description = "Московское центральное кольцо — наземная окружность вокруг центра с удобными пересадками на метро."
-        ),
-        MetroLineSummary(
-            id = "15",
-            number = "15",
-            name = "Некрасовская",
-            color = 0xFFDE64A1L,
-            stationCount = 8,
-            firstTrain = "05:40",
-            lastTrain = "01:00",
-            intervalSeconds = 160,
-            description = "Некрасовская линия: от Нижегородской через Косино к Некрасовке на юго-востоке Москвы."
-        )
-    )
-
-    /** Названия ключевых пересадочных узлов для подсказок и быстрых фильтров. */
-    val interchangeNames: List<String> = listOf(
-        "Охотный Ряд — Театральная — Площадь Революции",
-        "Библиотека имени Ленина — Арбатская — Александровский сад — Боровицкая",
-        "Тверская — Пушкинская — Чеховская",
-        "Чистые пруды — Тургеневская — Сретенский бульвар",
-        "Лубянка — Кузнецкий Мост",
-        "Китай-город",
-        "Курская — Чкаловская",
-        "Таганская — Марксистская",
-        "Третьяковская — Новокузнецкая",
-        "Киевская",
-        "Павелецкая",
-        "Комсомольская",
-        "Кунцевская",
-        "Нижегородская"
-    )
+    }
 
     private val stationsById: Map<String, MetroStation> by lazy {
-        lines.asSequence()
-            .flatMap { it.stations.asSequence() }
-            .associateBy { it.id }
+        lines.asSequence().flatMap { it.stations.asSequence() }.associateBy { it.id }
     }
 
-    /** Находит линию по id. Для Солнцевской линии принимаются и «8A», и «8А». */
-    fun lineById(id: String): MetroLine? {
-        val key = when (id) {
-            "8A", "8А" -> "8A"
-            else -> id
-        }
-        return lines.firstOrNull { it.id == key }
+    /** Названия пересадочных узлов (без дублей) — для экспорта и подсказок. */
+    val interchangeNames: List<String> by lazy {
+        stationsById.values.filter { it.isInterchange }.map { it.name }.distinct().sorted()
     }
+
+    private val stationsByApiId: Map<Int, MetroStation> by lazy {
+        lines.asSequence().flatMap { it.stations.asSequence() }.associateBy { it.apiId }
+    }
+
+    /** Находит линию по id (например, «1», «13», «16»). */
+    fun lineById(id: String): MetroLine? = lines.firstOrNull { it.id == id || it.number == id }
 
     /** Находит станцию по её уникальному id. */
     fun stationById(id: String): MetroStation? = stationsById[id]
+
+    /** Находит станцию по числовому id официальной схемы MosMetro. */
+    fun stationByApiId(apiId: Int): MetroStation? = stationsByApiId[apiId]
 
     /**
      * Поиск станций по названию: без учёта регистра, «ё» приравнивается к «е».

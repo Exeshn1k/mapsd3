@@ -16,8 +16,6 @@ import com.mapsd3.ui.MapsD3App
 import com.mapsd3.ui.map.MapStyleMode
 import com.mapsd3.ui.map.rememberMapRenderStyle
 import com.mapsd3.ui.screens.NavigationActiveView
-import com.mapsd3.ui.screens.RouteDetailSheet
-import com.mapsd3.ui.screens.StopBoardSheet
 import com.mapsd3.ui.theme.ContrastLevel
 import com.mapsd3.ui.theme.MapsD3Theme
 import com.mapsd3.ui.theme.ThemeMode
@@ -119,40 +117,6 @@ fun PreviewSettings() {
     MapsD3App(
         vm = previewViewModel("lavender", configure = { it.settingsOpen = true }),
     )
-}
-
-@Preview(name = "mapsd3 · Табло остановки", widthDp = 412, heightDp = 915, showBackground = true)
-@Composable
-fun PreviewStopBoard() {
-    MapsD3Theme(themeId = "emerald", darkTheme = false, contrast = ContrastLevel.STANDARD, dynamicColor = false) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-            StopBoardSheet(
-                stopId = "okhotny_ryad",
-                isFavorite = false,
-                onToggleFavorite = {},
-                onRouteClick = {},
-                onOpenLiveMap = {},
-                onDismiss = {},
-            )
-        }
-    }
-}
-
-@Preview(name = "mapsd3 · Карточка маршрута", widthDp = 412, heightDp = 915, showBackground = true)
-@Composable
-fun PreviewRouteSheet() {
-    MapsD3Theme(themeId = "ocean", darkTheme = true, contrast = ContrastLevel.STANDARD, dynamicColor = false) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-            RouteDetailSheet(
-                routeId = "bus_144",
-                isFavorite = true,
-                onToggleFavorite = {},
-                onTrackVehicle = {},
-                onTrackRoute = {},
-                onDismiss = {},
-            )
-        }
-    }
 }
 
 @Preview(name = "mapsd3 · Навигация · Океан", widthDp = 412, heightDp = 915, showBackground = true)

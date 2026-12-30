@@ -75,7 +75,6 @@ import androidx.compose.ui.unit.dp
 import com.mapsd3.AppViewModel
 import com.mapsd3.MapFocusRequest
 import com.mapsd3.ui.yandex.YandexConfig
-import com.mapsd3.data.LiveTransit
 import com.mapsd3.data.MapData
 import com.mapsd3.data.TransitData
 import com.mapsd3.ui.components.BrandMark
@@ -147,19 +146,9 @@ private fun OfflineMapScreen(
     var selectedCategory by rememberSaveable { mutableStateOf<MapData.PlaceCategory?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var focusedStation by remember { mutableStateOf<MapFocusRequest?>(null) }
-    var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000L) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            nowSeconds = System.currentTimeMillis() / 1000L
-        }
-    }
 
     val selectedPlace = selectedPlaceId?.let { MapData.placeById(it) }
     val selectedStop = selectedStopId?.let { TransitData.stopById(it) }
-    val liveVehicles = remember(nowSeconds) { LiveTransit.vehiclesAt(nowSeconds) }
-    val selectedVehicle = selectedVehicleId?.let { id -> liveVehicles.firstOrNull { it.id == id } }
     val focus = vm.pendingMapFocus
     LaunchedEffect(focus?.token) {
         if (focus != null) {
@@ -185,23 +174,6 @@ private fun OfflineMapScreen(
     }
 
     val markers = buildList {
-        // A handful of live vehicles on the city overview; the full fleet lives in Transport → Онлайн.
-        if (vm.stopsOnMap && selectedPlace == null && selectedCategory == null) {
-            liveVehicles.filter { it.id.endsWith("#0") }.filterIndexed { index, _ -> index % 2 == 0 }.forEach { vehicle ->
-                add(
-                    MapMarker(
-                        id = "vehicle:${vehicle.id}",
-                        x = vehicle.x,
-                        y = vehicle.y,
-                        kind = MapMarkerKind.VEHICLE,
-                        title = "${vehicle.mode.shortLabel()} ${vehicle.routeNumber}",
-                        icon = vehicle.mode.icon(),
-                        tint = Color(vehicle.color),
-                        selected = vehicle.id == selectedVehicleId,
-                    ),
-                )
-            }
-        }
         if (selectedPlace == null) {
             placesToShow.forEach { place ->
                 add(
@@ -278,21 +250,6 @@ private fun OfflineMapScreen(
                                 }
                             }
                         }
-                    }
-                    marker.id.startsWith("vehicle:") -> {
-                        val id = marker.id.removePrefix("vehicle:")
-                        selectedPlaceId = null
-                        selectedStopId = null
-                        focusedStation = null
-                        selectedVehicleId = if (selectedVehicleId == id) null else id
-                        if (selectedVehicleId != null) {
-                            liveVehicles.firstOrNull { it.id == id }?.let { vehicle ->
-                                scope.launch {
-                                    camera.focusOn(vehicle.x, vehicle.y, targetZoom = 2.3f, verticalBias = -0.12f)
-                                }
-                            }
-                        }
-                        // Selecting a live vehicle replaces place/stop cards; the preview offers tracking.
                     }
                     marker.id.startsWith("metro-focus:") -> focusedStation = null
                 }
@@ -408,7 +365,7 @@ private fun OfflineMapScreen(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 12.dp)
-                .padding(top = 30.dp, bottom = if (selectedPlace != null || selectedStop != null || selectedVehicle != null) 250.dp else 140.dp),
+                .padding(top = 30.dp, bottom = if (selectedPlace != null || selectedStop != null) 250.dp else 140.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -446,7 +403,6 @@ private fun OfflineMapScreen(
                 targetState = when {
                     selectedPlace != null -> "place:${selectedPlace.id}"
                     selectedStop != null -> "stop:${selectedStop.id}"
-                    selectedVehicle != null -> "vehicle:${selectedVehicle.id}"
                     else -> "nearby"
                 },
                 transitionSpec = {
@@ -467,12 +423,6 @@ private fun OfflineMapScreen(
                         stopId = selectedStop.id,
                         onOpenSchedule = { vm.openTransitStop(selectedStop.id) },
                         onClose = { selectedStopId = null },
-                    )
-                    key.startsWith("vehicle:") && selectedVehicle != null -> VehiclePreviewCard(
-                        vehicleId = selectedVehicle.id,
-                        nowSeconds = nowSeconds,
-                        onTrack = { vm.openLiveVehicle(selectedVehicle.id) },
-                        onClose = { selectedVehicleId = null },
                     )
                     else -> NearbyCard(
                         favorites = vm.favoritePlaces,
@@ -713,7 +663,6 @@ private fun StopPreviewCard(
     onClose: () -> Unit,
 ) {
     val stop = TransitData.stopById(stopId) ?: return
-    val departures = remember(stopId) { TransitData.departuresForStop(stopId, 2) }
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -750,34 +699,18 @@ private fun StopPreviewCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                LiveDot(label = "Онлайн")
+                Text(
+                    "Офлайн-схема",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
             Spacer(Modifier.height(12.dp))
-            departures.forEach { dep ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RouteBadge(text = dep.routeNumber, color = Color(dep.color), size = 34.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "до «${dep.destination}»",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (dep.minutes <= 1) "на подходе" else "${dep.minutes} мин",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.primary,
-                    )
-                }
-            }
+            Text(
+                "Онлайн-табло остановок, LIVE-карта транспорта и маршруты — в разделе «Транспорт».",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
@@ -787,128 +720,9 @@ private fun StopPreviewCard(
                         .height(52.dp),
                     shape = RoundedCornerShape(26.dp),
                 ) {
-                    Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Rounded.DirectionsBus, contentDescription = null, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Расписание", style = MaterialTheme.typography.titleMediumEmphasized)
-                }
-                Surface(
-                    onClick = onClose,
-                    modifier = Modifier.size(52.dp),
-                    shape = CircleShape,
-                    color = scheme.surfaceContainerHigh,
-                    contentColor = scheme.onSurfaceVariant,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VehiclePreviewCard(
-    vehicleId: String,
-    nowSeconds: Long,
-    onTrack: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val vehicle = remember(vehicleId, nowSeconds) { LiveTransit.vehicleById(vehicleId, nowSeconds) } ?: return
-    val scheme = MaterialTheme.colorScheme
-    val vehicleColor = Color(vehicle.color)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
-        color = scheme.surfaceContainerLow,
-        contentColor = scheme.onSurface,
-        shadowElevation = 12.dp,
-        tonalElevation = 1.dp,
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Surface(
-                    modifier = Modifier.size(50.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = vehicleColor,
-                    contentColor = vehicleColor.onColor(),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(vehicle.mode.icon(), contentDescription = null, modifier = Modifier.size(26.dp))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "${vehicle.mode.displayLabel()} ${vehicle.routeNumber}",
-                            style = MaterialTheme.typography.titleLargeEmphasized,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        LiveDot(label = "LIVE")
-                    }
-                    Text(
-                        text = "В сторону «${vehicle.destination}»",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurface,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.DirectionsBus, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Следующая остановка", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                        Text(
-                            text = buildString {
-                                append(vehicle.nextStopName)
-                                append(" · ")
-                                append(if (vehicle.etaNextStopMinutes <= 0) "на подходе" else "через ${vehicle.etaNextStopMinutes} мин")
-                            },
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Text(
-                        text = "${vehicle.speedKmh} км/ч",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = onTrack,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp),
-                    shape = RoundedCornerShape(26.dp),
-                ) {
-                    Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Отслеживать", style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text("Открыть транспорт", style = MaterialTheme.typography.titleMediumEmphasized)
                 }
                 Surface(
                     onClick = onClose,
@@ -960,7 +774,7 @@ private fun NearbyCard(
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     modifier = Modifier.weight(1f),
                 )
-                LiveDot(label = if (trafficOn) "Пробки ${trafficScore()} балла" else "Слой пробок выключен")
+                LiveDot(label = if (trafficOn) "Слой пробок включён" else "Слой пробок выключен")
             }
             Spacer(Modifier.height(10.dp))
             LazyRow(

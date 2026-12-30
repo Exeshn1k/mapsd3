@@ -1,5 +1,6 @@
 package com.mapsd3.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
@@ -56,10 +57,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -80,7 +83,10 @@ import com.mapsd3.data.MetroData
 import com.mapsd3.data.MetroLine
 import com.mapsd3.data.MetroLineSummary
 import com.mapsd3.data.MetroStation
+import com.mapsd3.transport.MosMetroApi
+import com.mapsd3.transport.MosMetroTrain
 import com.mapsd3.ui.components.InfoPill
+import com.mapsd3.ui.components.LiveDot
 import com.mapsd3.ui.components.RouteBadge
 import com.mapsd3.ui.components.ScreenHeader
 import com.mapsd3.ui.components.onColor
@@ -108,6 +114,12 @@ fun MetroScreen(
     var selectedStationId by rememberSaveable { mutableStateOf(initialStationId) }
     var searchOpen by remember { mutableStateOf(false) }
     var lineSheetId by remember { mutableStateOf<String?>(null) }
+
+    // Back steps out of a selected line before leaving the Metro tab.
+    BackHandler(enabled = activeLineId != null && lineSheetId == null) {
+        activeLineId = null
+        selectedStationId = null
+    }
 
     val entries = remember {
         MetroData.lines.flatMap { line -> line.stations.map { line to it } }
@@ -171,7 +183,8 @@ fun MetroScreen(
     ) {
         ScreenHeader(
             title = "Метро",
-            subtitle = "14 линий · ${MetroData.lines.sumOf { it.stations.size }} станций · офлайн-схема",
+            subtitle = "${MetroData.lines.size} ${pluralRu(MetroData.lines.size, "линия", "линии", "линий")} · " +
+                "${MetroData.lines.sumOf { it.stations.size }} ${pluralRu(MetroData.lines.sumOf { it.stations.size }, "станция", "станции", "станций")} · схема MosMetro",
             trailing = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeaderRoundButton(icon = Icons.Rounded.Search, description = "Поиск станции") { searchOpen = true }
@@ -250,7 +263,7 @@ fun MetroScreen(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 12.dp)
-                    .padding(top = 40.dp, bottom = if (selectedEntry != null) 260.dp else 150.dp),
+                    .padding(top = 40.dp, bottom = if (selectedEntry != null) 360.dp else 150.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MapRoundButton(icon = Icons.Rounded.Add, contentDescription = "Приблизить") { camera.zoomBy(1.3f) }
@@ -291,7 +304,7 @@ fun MetroScreen(
                                     x = station.x,
                                     y = station.y,
                                     title = station.name,
-                                    subtitle = "Станция метро · ${station.district}",
+                                    subtitle = "Станция метро · MosMetro",
                                 )
                             },
                             onLineInfo = { lineSheetId = selectedEntry.first.id },
@@ -465,8 +478,8 @@ private fun MetroHintCard() {
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("5:30–01:00", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
-                Text("часы работы", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                Text("${MetroData.lines.size} линий", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
+                Text("${MetroData.lines.sumOf { it.stations.size }} станций", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
             }
         }
     }
@@ -521,7 +534,7 @@ private fun MetroStationCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${station.district} · ${if (station.isInterchange) "пересадочный узел" else "станция метро"}",
+                        text = if (station.isInterchange) "Пересадочный узел" else "Станция метро",
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant,
                     )
@@ -546,6 +559,8 @@ private fun MetroStationCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(10.dp))
+            MetroLiveTrainsSection(station = station)
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -579,6 +594,136 @@ private fun MetroStationCard(
 }
 
 @Composable
+private fun MetroLiveTrainsSection(station: MetroStation) {
+    val scheme = MaterialTheme.colorScheme
+    val inspection = LocalInspectionMode.current
+    var trains by remember(station.apiId) { mutableStateOf<List<MosMetroTrain>?>(null) }
+    var loading by remember(station.apiId) { mutableStateOf(!inspection) }
+    var error by remember(station.apiId) { mutableStateOf<String?>(null) }
+    var retryNonce by remember(station.apiId) { mutableIntStateOf(0) }
+
+    LaunchedEffect(station.apiId, retryNonce) {
+        if (inspection) return@LaunchedEffect
+        while (true) {
+            try {
+                trains = MosMetroApi.fetchTrains(station.apiId)
+                error = null
+            } catch (e: Exception) {
+                error = if (trains == null) "Нет связи с онлайн-табло MosMetro" else "Показаны последние полученные данные"
+            }
+            loading = false
+            delay(20_000)
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = scheme.surfaceContainerLowest,
+        contentColor = scheme.onSurface,
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LiveDot(label = "Ближайшие поезда")
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "MosMetro · онлайн",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            val current = trains
+            val currentError = error
+            when {
+                inspection -> Text(
+                    "Онлайн-табло MosMetro загружается на устройстве (prodapp.mosmetro.ru).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                loading && current == null -> Text(
+                    "Запрашиваем поезда у MosMetro…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                currentError != null && current == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        currentError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { retryNonce++ }) {
+                        Text("Повторить", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                current.isNullOrEmpty() -> Text(
+                    "Сейчас в онлайн-прогнозе поездов нет. Данные: prodapp.mosmetro.ru",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                else -> {
+                    current.take(3).forEach { train ->
+                        val prevName = MetroData.stationByApiId(train.prevStationId)?.name ?: "—"
+                        val nextName = MetroData.stationByApiId(train.nextStationId)?.name ?: "—"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(32.dp),
+                                shape = CircleShape,
+                                color = scheme.primaryContainer,
+                                contentColor = scheme.onPrimaryContainer,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Subway, contentDescription = null, modifier = Modifier.size(17.dp))
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "В сторону «$nextName»",
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "со стороны «$prevName» · ${train.wagonCount} ${pluralRu(train.wagonCount, "вагон", "вагона", "вагонов")} · ${train.loadLabel}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = MosMetroApi.etaLabel(train.arrivalSeconds),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.primary,
+                                textAlign = TextAlign.End,
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                    if (currentError != null) {
+                        Text(
+                            currentError,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.error,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MetroLineCard(
     line: MetroLine,
     onClose: () -> Unit,
@@ -599,12 +744,9 @@ private fun MetroLineCard(
                 RouteBadge(text = line.number, color = Color(line.color), round = true, size = 46.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("${line.number} · ${line.name} линия", style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${line.number} · ${line.name}", style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        text = buildString {
-                            append("${line.stations.size} ${pluralRu(line.stations.size, "станция", "станции", "станций")}")
-                            summary?.let { append(" · поезда каждые ${it.intervalSeconds} сек") }
-                        },
+                        text = "${line.stations.size} ${pluralRu(line.stations.size, "станция", "станции", "станций")} · схема MosMetro",
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant,
                     )
@@ -635,9 +777,7 @@ private fun MetroLineCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (summary != null) {
-                    InfoPill(icon = Icons.Rounded.Schedule, text = "${summary.firstTrain}–${summary.lastTrain}")
-                }
+                InfoPill(icon = Icons.Rounded.Schedule, text = "Схема MosMetro")
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = onOpenScheme,
@@ -835,7 +975,7 @@ private fun MetroLineSheet(
                 RouteBadge(text = line.number, color = Color(line.color), round = true, size = 56.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("${line.name} линия", style = MaterialTheme.typography.headlineSmallEmphasized)
+                    Text(line.name, style = MaterialTheme.typography.headlineSmallEmphasized)
                     Text(
                         "Линия ${line.number} · ${line.stations.size} ${pluralRu(line.stations.size, "станция", "станции", "станций")}",
                         style = MaterialTheme.typography.bodyMedium,
@@ -847,14 +987,13 @@ private fun MetroLineSheet(
             Spacer(Modifier.height(10.dp))
             Text(line.description, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
             Spacer(Modifier.height(14.dp))
-            if (summary != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InfoPill(icon = Icons.Rounded.Schedule, text = "Первый ${summary.firstTrain}")
-                    InfoPill(icon = Icons.Rounded.Schedule, text = "Последний ${summary.lastTrain}")
-                }
-                Spacer(Modifier.height(8.dp))
-                InfoPill(icon = Icons.Rounded.Subway, text = "Интервал ~${summary.intervalSeconds} сек")
-            }
+            InfoPill(icon = Icons.Rounded.Subway, text = "Официальная схема MosMetro")
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Ближайшие поезда в реальном времени открываются в карточке станции.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(20.dp))
             Text("Станции линии", style = MaterialTheme.typography.titleLargeEmphasized)
             Spacer(Modifier.height(10.dp))
@@ -891,10 +1030,7 @@ private fun MetroLineSheet(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(station.name, style = MaterialTheme.typography.titleSmallEmphasized)
                                     Text(
-                                        text = buildString {
-                                            append(station.district)
-                                            if (station.isInterchange) append(" · пересадка")
-                                        },
+                                        text = if (station.isInterchange) "Пересадочный узел" else line.name,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = scheme.onSurfaceVariant,
                                     )

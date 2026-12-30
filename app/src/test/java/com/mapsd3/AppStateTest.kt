@@ -69,7 +69,8 @@ class AppStateTest {
         vm.updateStops(false)
 
         val restored = AppViewModel(store)
-        assertEquals("ocean", restored.themeId)
+        // Selecting the system palette is persisted as the "system" theme with dynamicColor = true.
+        assertEquals("system", restored.themeId)
         assertEquals(ThemeMode.DARK, restored.themeMode)
         assertEquals(ContrastLevel.HIGH, restored.contrast)
         assertTrue(restored.dynamicColor)
@@ -83,6 +84,42 @@ class AppStateTest {
         assertEquals(ContrastLevel.STANDARD, restored.contrast)
         assertFalse(restored.dynamicColor)
         assertEquals(MapStyleMode.AUTO, restored.mapStyle)
+    }
+
+    @Test
+    fun systemThemeSwitchesBetweenDynamicAndBrandPalette() {
+        val store = InMemoryPreferencesStore()
+        val vm = AppViewModel(store)
+        vm.updateTheme("ocean")
+        vm.selectSystemTheme()
+        assertEquals("system", vm.themeId)
+        assertTrue(vm.dynamicColor)
+        vm.updateDynamicColor(false)
+        assertEquals("emerald", vm.themeId)
+        assertFalse(vm.dynamicColor)
+        vm.updateTheme("berry")
+        vm.updateDynamicColor(true)
+        assertEquals("system", vm.themeId)
+        assertTrue(vm.dynamicColor)
+        assertEquals("system", AppViewModel(store).themeId)
+    }
+
+    @Test
+    fun backStackReturnsToPreviousTabInsteadOfExiting() {
+        val vm = AppViewModel(InMemoryPreferencesStore())
+        assertFalse(vm.canGoBack)
+        assertFalse("Root tab should let the system exit", vm.goBack())
+
+        vm.selectTab(AppTab.TRANSIT)
+        vm.selectTab(AppTab.METRO)
+        assertEquals(AppTab.METRO, vm.selectedTab)
+        assertTrue(vm.canGoBack)
+
+        assertTrue(vm.goBack())
+        assertEquals(AppTab.TRANSIT, vm.selectedTab)
+        assertTrue(vm.goBack())
+        assertEquals(AppTab.MAP, vm.selectedTab)
+        assertFalse(vm.goBack())
     }
 
     @Test

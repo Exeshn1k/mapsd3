@@ -1,5 +1,6 @@
 package com.mapsd3.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -54,6 +55,10 @@ fun MapsD3App(
         contrast = vm.contrast,
         dynamicColor = vm.dynamicColor,
     ) {
+        // System back walks our tab history before the activity is allowed to finish.
+        BackHandler(enabled = !vm.navigationActive && vm.canGoBack) {
+            vm.goBack()
+        }
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -74,7 +79,7 @@ fun MapsD3App(
                                 val selected = vm.selectedTab == tab
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = { vm.selectedTab = tab },
+                                    onClick = { vm.selectTab(tab) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
@@ -127,7 +132,7 @@ fun MapsD3App(
                                 val selected = vm.selectedTab == tab
                                 ShortNavigationBarItem(
                                     selected = selected,
-                                    onClick = { vm.selectedTab = tab },
+                                    onClick = { vm.selectTab(tab) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,

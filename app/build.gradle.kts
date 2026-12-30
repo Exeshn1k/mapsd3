@@ -40,8 +40,8 @@ android {
         applicationId = "com.mapsd3"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         buildConfigField("String", "MAPKIT_API_KEY", "\"$mapkitApiKey\"")
     }
@@ -112,4 +112,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // Real org.json for JVM unit tests of the transport API parsers (Android runtime ships it).
+    testImplementation("org.json:json:20240303")
 }

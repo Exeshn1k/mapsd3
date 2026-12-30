@@ -53,7 +53,7 @@ private fun metroJson(): String = buildString {
         append("      \"description\": ${line.description.q()},\n")
         append("      \"stations\": [\n")
         line.stations.forEachIndexed { si, s ->
-            append("        {\"id\": ${s.id.q()}, \"name\": ${s.name.q()}, \"x\": ${s.x.f()}, \"y\": ${s.y.f()}, ")
+            append("        {\"id\": ${s.id.q()}, \"apiId\": ${s.apiId}, \"name\": ${s.name.q()}, \"x\": ${s.x.f()}, \"y\": ${s.y.f()}, ")
             append("\"lines\": ${s.lines.joinToString(prefix = "[", postfix = "]") { it.q() }}, ")
             append("\"isInterchange\": ${s.isInterchange}, \"district\": ${s.district.q()}}")
             append(if (si == line.stations.lastIndex) "\n" else ",\n")
@@ -64,8 +64,7 @@ private fun metroJson(): String = buildString {
     append("  ],\n  \"summaries\": [\n")
     MetroData.lineSummaries.forEachIndexed { i, s ->
         append("    {\"id\": ${s.id.q()}, \"number\": ${s.number.q()}, \"name\": ${s.name.q()}, \"color\": ${s.color.hex().q()}, ")
-        append("\"stationCount\": ${s.stationCount}, \"firstTrain\": ${s.firstTrain.q()}, \"lastTrain\": ${s.lastTrain.q()}, ")
-        append("\"intervalSeconds\": ${s.intervalSeconds}, \"description\": ${s.description.q()}}")
+        append("\"stationCount\": ${s.stationCount}, \"description\": ${s.description.q()}}")
         append(if (i == MetroData.lineSummaries.lastIndex) "\n" else ",\n")
     }
     append("  ],\n  \"interchangeNames\": ${MetroData.interchangeNames.joinToString(prefix = "[", postfix = "]") { it.q() }}\n}\n")

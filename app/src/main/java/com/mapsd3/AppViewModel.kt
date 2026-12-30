@@ -46,6 +46,10 @@ data class MapFocusRequest(
 class AppViewModel(private val store: PreferencesStore) : ViewModel() {
 
     var selectedTab by mutableStateOf(AppTab.MAP)
+    /** In-app back stack for bottom tabs: system back returns to the previous tab instead of leaving the app. */
+    var tabBackStack by mutableStateOf<List<AppTab>>(emptyList())
+        private set
+    val canGoBack: Boolean get() = tabBackStack.isNotEmpty()
     var settingsOpen by mutableStateOf(false)
     var navigationActive by mutableStateOf(false)
 
@@ -94,9 +98,35 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
     /** Set by the transit screen to open the live view following a whole route. */
     var pendingLiveRouteId by mutableStateOf<String?>(null)
 
+    fun selectTab(tab: AppTab) {
+        if (tab == selectedTab) return
+        tabBackStack = (tabBackStack + selectedTab).takeLast(24)
+        selectedTab = tab
+    }
+
+    /** Handles system back inside the app. Returns false on the root tab so the system can exit. */
+    fun goBack(): Boolean {
+        val previous = tabBackStack.lastOrNull() ?: return false
+        tabBackStack = tabBackStack.dropLast(1)
+        selectedTab = previous
+        return true
+    }
+
+    private fun navigateToTab(tab: AppTab) {
+        selectTab(tab)
+    }
+
     fun updateTheme(id: String) {
         themeId = id
         store.putString(KEY_THEME_ID, id)
+    }
+
+    /** Switches to the palette derived from the Android system accent / wallpaper colours. */
+    fun selectSystemTheme() {
+        themeId = "system"
+        dynamicColor = true
+        store.putString(KEY_THEME_ID, themeId)
+        store.putBoolean(KEY_DYNAMIC_COLOR, true)
     }
 
     fun updateThemeMode(mode: ThemeMode) {
@@ -111,6 +141,15 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
 
     fun updateDynamicColor(enabled: Boolean) {
         dynamicColor = enabled
+        // "System" is a first-class theme option: turning wallpaper colours on/off
+        // switches the selected swatch between the system palette and Изумруд.
+        if (enabled) {
+            themeId = "system"
+            store.putString(KEY_THEME_ID, themeId)
+        } else if (themeId == "system") {
+            themeId = "emerald"
+            store.putString(KEY_THEME_ID, themeId)
+        }
         store.putBoolean(KEY_DYNAMIC_COLOR, enabled)
     }
 
@@ -167,12 +206,12 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
 
     fun openRouteTo(placeId: String) {
         pendingDestinationId = placeId
-        selectedTab = AppTab.ROUTE
+        navigateToTab(AppTab.ROUTE)
     }
 
     fun openOnlineRoute(destination: OnlineEndpoint) {
         pendingOnlineDestination = destination
-        selectedTab = AppTab.ROUTE
+        navigateToTab(AppTab.ROUTE)
     }
 
     fun consumeOnlineDestination() {
@@ -181,7 +220,7 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
 
     fun requestMapFocus(x: Float, y: Float, title: String, subtitle: String) {
         pendingMapFocus = MapFocusRequest(x, y, title, subtitle, System.currentTimeMillis())
-        selectedTab = AppTab.MAP
+        navigateToTab(AppTab.MAP)
     }
 
     fun consumeMapFocus(token: Long) {
@@ -194,7 +233,7 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
 
     fun openTransitStop(stopId: String) {
         pendingStopId = stopId
-        selectedTab = AppTab.TRANSIT
+        navigateToTab(AppTab.TRANSIT)
     }
 
     fun consumeStop() {
@@ -203,12 +242,12 @@ class AppViewModel(private val store: PreferencesStore) : ViewModel() {
 
     fun openLiveVehicle(vehicleId: String) {
         pendingLiveVehicleId = vehicleId
-        selectedTab = AppTab.TRANSIT
+        navigateToTab(AppTab.TRANSIT)
     }
 
     fun openLiveRoute(routeId: String) {
         pendingLiveRouteId = routeId
-        selectedTab = AppTab.TRANSIT
+        navigateToTab(AppTab.TRANSIT)
     }
 
     fun consumeLiveVehicle() {

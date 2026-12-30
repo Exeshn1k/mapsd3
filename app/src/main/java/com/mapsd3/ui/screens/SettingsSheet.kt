@@ -2,13 +2,17 @@ package com.mapsd3.ui.screens
 
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -40,19 +45,26 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapsd3.AppViewModel
+import com.mapsd3.BuildConfig
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.map.MapStyleMode
@@ -74,6 +86,24 @@ fun SettingsSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val preset = themePresetById(vm.themeId)
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    var showAllThemes by remember { mutableStateOf(false) }
+    val systemPreview = remember(context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                val s = dynamicLightColorScheme(context)
+                listOf(s.primary, s.tertiary, s.primaryContainer)
+            }.getOrElse { listOf(Color(0xFF006B5E), Color(0xFF446179), Color(0xFF9FF2E2)) }
+        } else {
+            listOf(Color(0xFF006B5E), Color(0xFF446179), Color(0xFF9FF2E2))
+        }
+    }
+    val featuredIds = listOf("emerald", "lavender", "sunset")
+    val visiblePresets = if (!vm.dynamicColor && vm.themeId !in featuredIds) {
+        featuredIds.dropLast(1).mapNotNull { id -> themePresets.firstOrNull { it.id == id } } + preset
+    } else {
+        featuredIds.mapNotNull { id -> themePresets.firstOrNull { it.id == id } }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -106,29 +136,56 @@ fun SettingsSheet(
             ThemeHero(preset = preset, darkTheme = darkTheme, dynamicColor = vm.dynamicColor, contrast = vm.contrast)
 
             Spacer(Modifier.height(22.dp))
-            SectionLabel("Цветовая тема", trailing = if (vm.dynamicColor) "Сейчас: цвета обоев" else "6 тем")
+            SectionLabel("Цветовая тема", trailing = if (vm.dynamicColor) "Системная" else "6 тем + система")
             Spacer(Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                themePresets.chunked(2).forEach { rowPresets ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        rowPresets.forEach { theme ->
-                            ThemePresetCard(
-                                preset = theme,
-                                selected = !vm.dynamicColor && vm.themeId == theme.id,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    vm.updateDynamicColor(false)
-                                    vm.updateTheme(theme.id)
-                                },
-                            )
-                        }
-                        if (rowPresets.size == 1) Spacer(Modifier.weight(1f))
+            // M3 Expressive palette picker: large three-tone circular swatches in a soft container,
+            // with a double focus ring on the selected theme and a "more" circle for the full list.
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(36.dp),
+                color = scheme.surfaceContainerHigh,
+                contentColor = scheme.onSurface,
+                tonalElevation = 1.dp,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    visiblePresets.forEach { theme ->
+                        ThemeSwatch(
+                            preview = listOf(theme.preview[0], theme.preview[2], theme.preview[3]),
+                            selected = !vm.dynamicColor && vm.themeId == theme.id,
+                            description = theme.name,
+                            onClick = {
+                                vm.updateDynamicColor(false)
+                                vm.updateTheme(theme.id)
+                            },
+                        )
                     }
+                    ThemeSwatch(
+                        preview = systemPreview,
+                        selected = vm.dynamicColor,
+                        description = "Системная тема",
+                        onClick = { vm.selectSystemTheme() },
+                    )
+                    MoreThemesSwatch(onClick = { showAllThemes = true })
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (vm.dynamicColor) {
+                    "Системная тема: акцентный цвет и палитра из Android (Material You)" +
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) " · нужен Android 12+" else ""
+                } else {
+                    "Выбрана тема «${preset.name}» · ${preset.tagline}. Нажмите •••, чтобы открыть все темы."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
 
             Spacer(Modifier.height(22.dp))
             SectionLabel("Режим")
@@ -162,7 +219,7 @@ fun SettingsSheet(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = if (vm.dynamicColor) {
-                    "Контраст применяется к темам «mapsd3». Для цветов обоев действуют системные настройки Android."
+                    "Контраст применяется к темам «mapsd3». Для системной темы действуют настройки Android."
                 } else {
                     "${vm.contrast.hint}. Контраст пересчитывает все цветовые роли темы."
                 },
@@ -173,9 +230,9 @@ fun SettingsSheet(
             Spacer(Modifier.height(14.dp))
             SettingsSwitchRow(
                 icon = Icons.Rounded.Palette,
-                title = "Цвета обоев",
+                title = "Системная тема",
                 subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    "Material You: палитра из ваших обоев (Android 12+)"
+                    "Material You: акцентный цвет и палитра из Android (12+)"
                 } else {
                     "Доступно на Android 12 и новее"
                 },
@@ -261,9 +318,9 @@ fun SettingsSheet(
                         BrandMark(size = 46.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("mapsd3 · 1.0.0", style = MaterialTheme.typography.titleMediumEmphasized)
+                            Text("mapsd3 · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMediumEmphasized)
                             Text(
-                                "Офлайн-карта, навигатор, расписания и метро",
+                                "Карты России, маршруты, метро и транспорт онлайн",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                             )
@@ -298,6 +355,14 @@ fun SettingsSheet(
             Spacer(Modifier.height(28.dp))
             Spacer(Modifier.navigationBarsPadding())
         }
+    }
+
+    if (showAllThemes) {
+        AllThemesSheet(
+            vm = vm,
+            systemPreview = systemPreview,
+            onDismiss = { showAllThemes = false },
+        )
     }
 }
 
@@ -336,6 +401,11 @@ private fun ThemeHero(
     val brush = Brush.linearGradient(
         listOf(scheme.primaryContainer, scheme.secondaryContainer, scheme.tertiaryContainer),
     )
+    val previewColors = if (dynamicColor) {
+        listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.primaryContainer)
+    } else {
+        preset.preview
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -345,12 +415,12 @@ private fun ThemeHero(
     ) {
         Column {
             Text(
-                text = if (dynamicColor) "Цвета обоев" else "Тема «${preset.name}»",
+                text = if (dynamicColor) "Системная тема" else "Тема «${preset.name}»",
                 style = MaterialTheme.typography.headlineSmallEmphasized,
                 color = scheme.onPrimaryContainer,
             )
             Text(
-                text = if (dynamicColor) "Палитра Material You из ваших обоев" else preset.tagline,
+                text = if (dynamicColor) "Акцентный цвет и палитра из Android (Material You)" else preset.tagline,
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
             )
@@ -361,7 +431,7 @@ private fun ThemeHero(
                         .width(108.dp)
                         .height(42.dp),
                 ) {
-                    preset.preview.forEachIndexed { index, color ->
+                    previewColors.forEachIndexed { index, color ->
                         Box(
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
@@ -391,17 +461,168 @@ private fun ThemeHero(
 }
 
 @Composable
-private fun ThemePresetCard(
-    preset: ThemePreset,
+private fun PaletteCircle(preview: List<Color>, modifier: Modifier = Modifier) {
+    val bottomLeft = preview.getOrElse(0) { Color(0xFF006B5E) }
+    val bottomRight = preview.getOrElse(1) { Color(0xFF446179) }
+    val top = preview.getOrElse(2) { Color(0xFF9FF2E2) }
+    Canvas(modifier = modifier) {
+        drawArc(color = bottomLeft, startAngle = 90f, sweepAngle = 90f, useCenter = true)
+        drawArc(color = bottomRight, startAngle = 0f, sweepAngle = 90f, useCenter = true)
+        drawArc(color = top, startAngle = 180f, sweepAngle = 180f, useCenter = true)
+    }
+}
+
+/**
+ * Circular M3 Expressive palette swatch: a three-tone circle split into a light top half and
+ * two darker quarters. The selected swatch gets a separated outer focus ring.
+ */
+@Composable
+private fun ThemeSwatch(
+    preview: List<Color>,
+    selected: Boolean,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(62.dp)
+            .clip(CircleShape)
+            .clickable(onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(62.dp)
+                    .border(2.5.dp, scheme.onSurface, CircleShape),
+            )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape),
+            ) {
+                PaletteCircle(preview, Modifier.fillMaxSize())
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CircleShape),
+            ) {
+                PaletteCircle(preview, Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreThemesSwatch(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(62.dp)
+            .clip(CircleShape)
+            .clickable(onClickLabel = "Все темы", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .border(2.5.dp, scheme.outline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MoreHoriz,
+                contentDescription = "Все темы",
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AllThemesSheet(
+    vm: AppViewModel,
+    systemPreview: List<Color>,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = scheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Все темы", style = MaterialTheme.typography.headlineSmallEmphasized)
+                    Text(
+                        "6 фирменных тем и системная палитра Android",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            themePresets.forEach { theme ->
+                ThemeOptionRow(
+                    name = theme.name,
+                    tagline = theme.tagline,
+                    preview = listOf(theme.preview[0], theme.preview[2], theme.preview[3]),
+                    selected = !vm.dynamicColor && vm.themeId == theme.id,
+                    onClick = {
+                        vm.updateDynamicColor(false)
+                        vm.updateTheme(theme.id)
+                        onDismiss()
+                    },
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            ThemeOptionRow(
+                name = "Системная тема",
+                tagline = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    "Акцентный цвет и палитра из Android (Material You)"
+                } else {
+                    "Нужен Android 12+ · пока используется Изумруд"
+                },
+                preview = systemPreview,
+                selected = vm.dynamicColor,
+                onClick = {
+                    vm.selectSystemTheme()
+                    onDismiss()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemeOptionRow(
+    name: String,
+    tagline: String,
+    preview: List<Color>,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        selected = selected,
-        modifier = modifier,
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = if (selected) scheme.surfaceContainerHighest else scheme.surfaceContainerLowest,
         contentColor = scheme.onSurface,
@@ -410,46 +631,41 @@ private fun ThemePresetCard(
             color = if (selected) scheme.primary else scheme.outlineVariant,
         ),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) {
-                    preset.preview.forEachIndexed { index, color ->
-                        Box(
-                            modifier = Modifier
-                                .padding(start = (index * 15).dp)
-                                .size(if (index == 0) 28.dp else 22.dp)
-                                .clip(CircleShape)
-                                .background(color),
-                        )
-                    }
-                }
-                if (selected) {
-                    Surface(
-                        modifier = Modifier.size(24.dp),
-                        shape = CircleShape,
-                        color = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Check, contentDescription = "Выбрано", modifier = Modifier.size(16.dp))
-                        }
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape),
+            ) {
+                PaletteCircle(preview, Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    tagline,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (selected) {
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    modifier = Modifier.size(26.dp),
+                    shape = CircleShape,
+                    color = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Check, contentDescription = "Выбрано", modifier = Modifier.size(17.dp))
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = preset.name,
-                style = MaterialTheme.typography.titleMediumEmphasized,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = preset.tagline,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

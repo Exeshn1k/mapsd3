@@ -153,6 +153,15 @@ class YandexMapController {
         mapView = view
         val mapInstance = view.mapWindow.map
         map = mapInstance
+        // MapKit gestures are on by default; enable them explicitly so pan, pinch-zoom,
+        // double-tap zoom, rotate and tilt always work even if a host changed defaults.
+        runCatching {
+            mapInstance.isScrollGesturesEnabled = true
+            mapInstance.isZoomGesturesEnabled = true
+            mapInstance.isRotateGesturesEnabled = true
+            mapInstance.isTiltGesturesEnabled = true
+            mapInstance.isFastTapEnabled = true
+        }
         applyLogoPosition()
         mapInstance.addInputListener(WeakReference(inputListener))
         mapInstance.addCameraListener(WeakReference(cameraListener))

@@ -221,3 +221,23 @@ Env BFF: `PORT` (default 8787), `GEO_PHOTON_URL`, `GEO_VALHALLA_URL`, `GEO_OTP_U
   - Нажатие на станцию метро → `MetroLineHighlightCard`: подсветка всей ветки (толстая линия с белой обводкой, остальные приглушены), карта охватывает ветку; для пересадочного узла — переключатель веток.
   - `TransitMapTest` (4) проверяет координаты остановок, полноту маршрутов, подписи видов транспорта и реальные координаты всех 448 станций.
 - **Ограничения:** публичные demo-сервисы без SLA; Photon/Valhalla из сети разработки отдают TLS reset (работает fallback Nominatim/OSRM); OTP2 без `GEO_OTP_URL` недоступен; пробки отключены; проверка на устройстве/эмуляторе недоступна (сборка, 83 JVM-теста, BFF, HTTP-пробы, `@Preview`).
+
+## 13. Темы карты (30.12.2026)
+
+`GeoConfig` получил контракт тем для MapLibre; экраны передают `themeId` в `GeoConfig.styleUrlFor(themeId)` и `GeoConfig.osmRasterStyleJsonFor(themeId)`.
+
+| `themeId` | Фон | Фильтры слоя `osm` (raster paint) | Источник стиля |
+| --- | --- | --- | --- |
+| `city` (и неизвестный) | `#E8ECE9` | без фильтров | MapTiler streets при `MAPTILER_API_KEY`, иначе OSM raster |
+| `night` | `#0B1220` | saturation −0.55, contrast 0.15, hue-rotate 0, brightness 0..0.62 | **OpenFreeMap dark** `https://tiles.openfreemap.org/styles/dark` (keyless, проверен HTTP 200 `application/json`), fallback — OSM raster того же стиля |
+| `retro` (Game Boy) | `#0F2A1A` | saturation −0.75, hue-rotate 75, contrast 0.18, brightness 0..0.85 | OSM raster |
+| `neon` (cyberpunk) | `#090716` | saturation 0.9, hue-rotate 205, contrast 0.35, brightness 0..0.62 | OSM raster |
+| `paper` (пергамент) | `#F2E8D5` | saturation −0.65, hue-rotate 15, contrast 0.05, brightness 0..0.98 | OSM raster |
+| `schema` (минимал) | `#F7F7F2` | saturation −0.85, hue-rotate 0, contrast −0.08, brightness 0..0.96 | OSM raster |
+
+- **API `GeoConfig`:** `themeIds`, `osmRasterStyleJsonFor(themeId, tileUrl)`, `styleUrlFor(themeId): String?`, `attributionFor(themeId): String`; прежние `osmRasterStyleJson(night, tileUrl)` (фон `#E8ECE9`/`#101820`, без фильтров) и `effectiveStyleUrl()` сохранены без изменения поведения. `GEO_STYLE_URL` (`styleUrlOverride`) имеет приоритет над всеми темами.
+- **Атрибуция:** всегда `© OpenStreetMap contributors`; для `night` без override добавляется ` · OpenFreeMap` (`attributionFor("night")` → `"© OpenStreetMap contributors · OpenFreeMap"`). `OssAttributionPill(modifier, text)` отображает переданный текст; экран передаёт `GeoConfig.attributionFor(themeId)`.
+- **Fallback URL-стиля в `OssMapController`:** если заданы и `styleUrl`, и `styleJson`, сначала грузится URL. Если стиль не загрузился за 7 с (`STYLE_LOAD_TIMEOUT_MS = 7_000L`, таймер `Handler(Looper.getMainLooper())`), контроллер один раз переключается на `styleJson` (raster). Повторного зацикливания нет; при смене темы/стиля состояние fallback, таймер и generation сбрасываются. Устаревшие колбэки `setStyle` игнорируются по generation. Если `styleUrl == null` — используется `styleJson` (или встроенный `osmRasterStyleJson(nightMode)` при обоих пустых). Ошибка загрузки URL-стиля также покрывается этим таймаутом (отдельный listener не требуется).
+- **Placeholder (`LocalInspectionMode`):** при `nightMode = true` рисуется тёмный градиент `#0B1220 → #142031 → #1E2C3F`.
+- **Тесты:** `GeoThemeTest` (6) — валидный JSON и version 8 для всех 6 тем, уникальные фоны, диапазоны и значения raster-фильтров, отсутствие фильтров у `city`, нормализация неизвестной темы, `styleUrlFor` (OpenFreeMap для `night`, MapTiler/`null` для `city`, `null` для остальных, приоритет override), `attributionFor`, тёмный фон `osmRasterStyleJson(true)`.
+- **Компромисс:** OpenFreeMap — публичный keyless-сервис без SLA (для продакшена URL можно переопределить через `GEO_STYLE_URL` или собственный BFF); при недоступности карта деградирует до OSM raster `night`-темы, а не остаётся пустой.

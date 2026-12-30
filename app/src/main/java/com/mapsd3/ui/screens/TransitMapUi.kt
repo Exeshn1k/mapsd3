@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,12 +37,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +60,11 @@ import com.mapsd3.data.TransitRoute
 import com.mapsd3.data.TransitStop
 import com.mapsd3.geo.GeoLatLon
 import com.mapsd3.metro.MetroLineBadge
+import com.mapsd3.transport.MoscowLiveStopResolver
+import com.mapsd3.transport.MoscowStopForecast
+import com.mapsd3.ui.components.LiveDot
 import com.mapsd3.ui.components.pluralRu
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.cos
 
 /** Maps the offline Moscow canvas coordinates (1000 x 760, 14 m/unit) to WGS-84. */
@@ -132,9 +147,15 @@ fun TransitRouteBadge(
     }
 }
 
+private enum class LiveForecastState { LOADING, READY, EMPTY, UNAVAILABLE }
+
+private fun departureMinutesLabel(minutes: Int): String =
+    if (minutes <= 0) "сейчас" else "через $minutes мин"
+
 /**
- * Bottom sheet for a transit stop: first lists every route serving the stop; after choosing a
- * route shows its full path with all stops in order. The map behind highlights the same route.
+ * Bottom sheet for a transit stop: lists every route serving the stop with the local timetable and
+ * next departures, optionally enriches the stop with the real online forecast of Moscow transport,
+ * and after choosing a route shows its timetable plus the full path with all stops in order.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -146,9 +167,33 @@ fun TransitStopRoutesSheet(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val inspection = LocalInspectionMode.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val routes = remember(stop.id) { TransitData.routesForStop(stop.id) }
     val selectedRoute = selectedRouteId?.let { TransitData.routeById(it) }
+    val stopDepartures = remember(stop.id) { TransitData.departuresForStop(stop.id, limit = 24) }
+
+    var liveForecast by remember(stop.id) { mutableStateOf<MoscowStopForecast?>(null) }
+    var liveState by remember(stop.id) { mutableStateOf(LiveForecastState.LOADING) }
+    var liveRetry by remember(stop.id) { mutableIntStateOf(0) }
+    LaunchedEffect(stop.id, liveRetry, inspection) {
+        if (inspection) {
+            liveState = LiveForecastState.UNAVAILABLE
+            return@LaunchedEffect
+        }
+        liveState = LiveForecastState.LOADING
+        val point = TransitMapGeo.stopPoint(stop)
+        val forecast = withTimeoutOrNull(12_000L) {
+            runCatching { MoscowLiveStopResolver.resolveStopForecast(stop.id, point.lat, point.lon) }.getOrNull()
+        }
+        if (forecast == null) {
+            liveForecast = null
+            liveState = LiveForecastState.UNAVAILABLE
+        } else {
+            liveForecast = forecast
+            liveState = if (forecast.arrivals.isEmpty()) LiveForecastState.EMPTY else LiveForecastState.READY
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -192,9 +237,15 @@ fun TransitStopRoutesSheet(
                     }
                     IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Закрыть") }
                 }
+                Spacer(Modifier.height(10.dp))
+                LiveForecastPanel(
+                    state = liveState,
+                    forecast = liveForecast,
+                    onRetry = { liveRetry++ },
+                )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Маршруты, которые останавливаются здесь",
+                    text = "Маршруты и расписание на остановке",
                     style = MaterialTheme.typography.titleMediumEmphasized,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -208,11 +259,13 @@ fun TransitStopRoutesSheet(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 380.dp),
+                            .heightIn(max = 390.dp),
                         contentPadding = PaddingValues(bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(routes, key = { it.id }) { route ->
+                            val routeDepartures = stopDepartures.filter { it.routeId == route.id }.take(3)
+                            val routeSchedule = TransitData.scheduleForRoute(route.id).firstOrNull()
                             Surface(
                                 onClick = { onSelectRoute(route) },
                                 modifier = Modifier.fillMaxWidth(),
@@ -234,10 +287,33 @@ fun TransitStopRoutesSheet(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
-                                            "${transitModeLabel(route.mode)} · ${route.stops.size} ${pluralRu(route.stops.size, "остановка", "остановки", "остановок")}",
+                                            buildString {
+                                                append(transitModeLabel(route.mode))
+                                                append(" · ${route.stops.size} ${pluralRu(route.stops.size, "остановка", "остановки", "остановок")}")
+                                                if (routeSchedule != null) append(" · каждые ${routeSchedule.intervalMinutes} мин")
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = scheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
+                                        if (routeDepartures.isNotEmpty()) {
+                                            Text(
+                                                "Ближайшие: " + routeDepartures.joinToString(" · ") { departureMinutesLabel(it.minutes) },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = scheme.primary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        if (routeSchedule != null) {
+                                            Text(
+                                                "Расписание: ${routeSchedule.start}–${routeSchedule.end}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = scheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                            )
+                                        }
                                     }
                                     Icon(Icons.Rounded.ChevronRight, contentDescription = "Открыть маршрут")
                                 }
@@ -275,7 +351,69 @@ fun TransitStopRoutesSheet(
                     }
                     IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Закрыть") }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
+                val routeSchedule = remember(selectedRoute.id) { TransitData.scheduleForRoute(selectedRoute.id) }
+                val routeDepartures = stopDepartures.filter { it.routeId == selectedRoute.id }.take(4)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = scheme.surfaceContainerLowest,
+                    contentColor = scheme.onSurface,
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Расписание движения", style = MaterialTheme.typography.titleSmallEmphasized, modifier = Modifier.weight(1f))
+                            Text("локальные данные", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        routeSchedule.forEach { day ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(day.dayType, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(104.dp))
+                                Text("${day.start}–${day.end}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                                Text("каждые ${day.intervalMinutes} мин", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                            }
+                        }
+                        if (routeDepartures.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "От остановки «${stop.name}»",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                routeDepartures.forEach { departure ->
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = scheme.primaryContainer,
+                                        contentColor = scheme.onPrimaryContainer,
+                                    ) {
+                                        Text(
+                                            departureMinutesLabel(departure.minutes),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
                     "Путь маршрута со всеми остановками",
                     style = MaterialTheme.typography.labelLarge,
@@ -285,7 +423,7 @@ fun TransitStopRoutesSheet(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 400.dp),
+                        .heightIn(max = 320.dp),
                     contentPadding = PaddingValues(bottom = 8.dp),
                 ) {
                     items(selectedRoute.stops, key = { it }) { stopId ->
@@ -351,6 +489,110 @@ fun TransitStopRoutesSheet(
                                 color = scheme.onSurfaceVariant,
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Online arrival forecast for the stop. Shows an honest loading/empty/unavailable state and never
+ * invents real-time arrivals when the public Moscow transport API cannot resolve this stop.
+ */
+@Composable
+private fun LiveForecastPanel(
+    state: LiveForecastState,
+    forecast: MoscowStopForecast?,
+    onRetry: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = scheme.surfaceContainerLowest,
+        contentColor = scheme.onSurface,
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state == LiveForecastState.READY) {
+                    LiveDot(label = "Онлайн-прибытие")
+                } else {
+                    Icon(Icons.Rounded.Schedule, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Онлайн-прибытие", style = MaterialTheme.typography.titleSmallEmphasized)
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (state == LiveForecastState.READY && forecast != null && forecast.stopName.isNotBlank()) {
+                        forecast.stopName
+                    } else {
+                        "Московский транспорт"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            when (state) {
+                LiveForecastState.LOADING -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Уточняем онлайн-прогноз по ближайшей реальной остановке…", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+                LiveForecastState.READY -> {
+                    val arrivals = forecast?.arrivals.orEmpty()
+                    arrivals.take(5).forEach { arrival ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TransitRouteBadge(number = arrival.routeNumber, color = arrival.color, size = 30)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "до «${arrival.destination.ifBlank { "конечная" }}»",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    transitModeLabel(arrival.mode),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                arrival.minutes.take(3).joinToString(" · ") { if (it <= 0) "сейчас" else "$it мин" },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.primary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (forecast != null && forecast.arrivals.isEmpty()) {
+                        Text("Онлайн-прогноз сейчас пуст — смотрите расписание ниже.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                }
+                LiveForecastState.EMPTY -> Text(
+                    "Онлайн-прогноз сейчас пуст — смотрите расписание ниже.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                LiveForecastState.UNAVAILABLE -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Онлайн-прогноз недоступен — показано локальное расписание.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text("Повторить", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

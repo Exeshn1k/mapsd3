@@ -73,9 +73,16 @@ fun CompassMapButton(
     }
 }
 
-/** Required OpenStreetMap attribution, placed inside the app's safe layout. */
+/**
+ * Required OpenStreetMap attribution, placed inside the app's safe layout.
+ * [text] lets the screen add provider credits (e.g. "© OpenStreetMap contributors · OpenFreeMap"
+ * from [com.mapsd3.geo.GeoConfig.attributionFor] when a third-party style is used).
+ */
 @Composable
-fun OssAttributionPill(modifier: Modifier = Modifier) {
+fun OssAttributionPill(
+    modifier: Modifier = Modifier,
+    text: String = "© OpenStreetMap contributors",
+) {
     val scheme = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
     Surface(
@@ -91,7 +98,7 @@ fun OssAttributionPill(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "© OpenStreetMap contributors",
+                text = text,
                 style = MaterialTheme.typography.labelSmall,
             )
         }

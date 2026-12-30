@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">mapsd3</string>
+
+    <!-- Home-screen mini-map widget -->
+    <string name="widget_name">mapsd3 · Мини-карта</string>
+    <string name="widget_description">Мини-карта с вашим реальным местоположением</string>
+    <string name="widget_title_default">mapsd3 · Моё место</string>
+    <string name="widget_map_content_description">Мини-карта с вашим местоположением</string>
+    <string name="widget_refresh_content_description">Обновить мини-карту</string>
+    <string name="widget_need_permission">Разрешите геолокацию в mapsd3</string>
+    <string name="widget_locating">Определяем местоположение…</string>
+    <string name="widget_no_location">нет геолокации</string>
+    <string name="widget_offline">офлайн-режим</string>
+    <string name="widget_updated">обновлено %1$s</string>
+    <string name="widget_attribution">© OpenStreetMap contributors</string>
 </resources>

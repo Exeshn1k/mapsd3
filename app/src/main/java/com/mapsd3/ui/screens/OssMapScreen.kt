@@ -72,6 +72,7 @@ import com.mapsd3.metro.MetroHubLayout
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.map.MapStyleMode
+import com.mapsd3.ui.map.ossMapStyleSpec
 import com.mapsd3.ui.oss.CompassMapButton
 import com.mapsd3.ui.oss.OssAttributionPill
 import com.mapsd3.ui.oss.OssBounds
@@ -166,11 +167,8 @@ fun OssMapScreen(
         }
     }
 
-    val night = when (vm.mapStyle) {
-        MapStyleMode.CITY -> false
-        MapStyleMode.NIGHT -> true
-        else -> darkTheme
-    }
+    val styleSpec = remember(vm.mapStyle, darkTheme) { ossMapStyleSpec(vm.mapStyle, darkTheme) }
+    val night = styleSpec.night
 
     LaunchedEffect(controller.isReady) {
         if (controller.isReady) {
@@ -354,6 +352,8 @@ fun OssMapScreen(
             modifier = Modifier.fillMaxSize(),
             markers = markers,
             polylines = polylines,
+            styleUrl = styleSpec.styleUrl,
+            styleJson = styleSpec.fallbackStyleJson,
             nightMode = night,
             onMarkerTap = { id ->
                 when {
@@ -529,6 +529,7 @@ fun OssMapScreen(
         }
 
         OssAttributionPill(
+            text = styleSpec.attribution,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 12.dp, bottom = when {

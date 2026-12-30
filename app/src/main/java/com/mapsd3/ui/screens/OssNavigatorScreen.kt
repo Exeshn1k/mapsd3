@@ -83,6 +83,8 @@ import com.mapsd3.navigation.RouteTracker
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.map.MapStyleMode
+import com.mapsd3.ui.map.OssMapStyleSpec
+import com.mapsd3.ui.map.ossMapStyleSpec
 import com.mapsd3.ui.oss.CompassMapButton
 import com.mapsd3.ui.oss.OssAttributionPill
 import com.mapsd3.ui.oss.OssBounds
@@ -144,11 +146,8 @@ fun OssNavigatorScreen(
     var activeRoute by remember { mutableStateOf<GeoRoute?>(null) }
     var pendingFromLocation by remember { mutableStateOf(false) }
 
-    val night = when (vm.mapStyle) {
-        MapStyleMode.CITY -> false
-        MapStyleMode.NIGHT -> true
-        else -> darkTheme
-    }
+    val styleSpec = remember(vm.mapStyle, darkTheme) { ossMapStyleSpec(vm.mapStyle, darkTheme) }
+    val night = styleSpec.night
 
     DisposableEffect(Unit) {
         onDispose { vm.navigationActive = false }
@@ -245,7 +244,7 @@ fun OssNavigatorScreen(
             route = active,
             from = from,
             to = to ?: from,
-            darkTheme = darkTheme,
+            styleSpec = styleSpec,
             locationAccess = locationAccess,
             onFinish = {
                 activeRoute = null
@@ -298,6 +297,8 @@ fun OssNavigatorScreen(
             modifier = Modifier.fillMaxSize(),
             markers = markers,
             polylines = polylines,
+            styleUrl = styleSpec.styleUrl,
+            styleJson = styleSpec.fallbackStyleJson,
             nightMode = night,
             onMapTap = {},
         )
@@ -432,6 +433,7 @@ fun OssNavigatorScreen(
         }
 
         OssAttributionPill(
+            text = styleSpec.attribution,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 12.dp, bottom = if (selectedRoute != null) 250.dp else 12.dp),
@@ -792,7 +794,7 @@ private fun OssNavigationActiveView(
     route: GeoRoute,
     from: OssEndpoint,
     to: OssEndpoint,
-    darkTheme: Boolean,
+    styleSpec: OssMapStyleSpec,
     locationAccess: OssLocationAccess,
     onFinish: () -> Unit,
 ) {
@@ -904,15 +906,18 @@ private fun OssNavigationActiveView(
                         points = remaining ?: route.geometry,
                         color = accent,
                         width = 8f,
-                        outlineColor = if (darkTheme) 0xFF0E1518 else 0xFFFFFFFF,
+                        outlineColor = if (styleSpec.night) 0xFF0E1518 else 0xFFFFFFFF,
                     ),
                 )
             },
-            nightMode = darkTheme,
+            styleUrl = styleSpec.styleUrl,
+            styleJson = styleSpec.fallbackStyleJson,
+            nightMode = styleSpec.night,
             onMapTap = {},
         )
 
         OssAttributionPill(
+            text = styleSpec.attribution,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 16.dp, bottom = 128.dp),

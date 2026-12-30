@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mapsd3.ui.MapsD3App
 import com.mapsd3.ui.yandex.YandexConfig
+import com.mapsd3.widget.MiniMapWidgetProvider
 import com.yandex.mapkit.MapKitFactory
 
 class MainActivity : ComponentActivity() {
@@ -26,5 +27,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             MapsD3App(vm = vm)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Refresh home-screen mini-map widgets when the app comes to foreground (new theme/location).
+        runCatching { MiniMapWidgetProvider.updateAll(this) }
     }
 }

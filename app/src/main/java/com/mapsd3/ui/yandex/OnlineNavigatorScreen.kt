@@ -79,6 +79,7 @@ import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.components.ScreenHeader
 import com.mapsd3.ui.components.pluralRu
 import com.mapsd3.ui.map.MapStyleMode
+import com.mapsd3.ui.map.resolveMapStyleMode
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -158,11 +159,8 @@ fun OnlineNavigatorScreen(
     var retryNonce by remember { mutableIntStateOf(0) }
     var activeRoute by remember { mutableStateOf<OnlineRoute?>(null) }
 
-    val night = when (vm.mapStyle) {
-        MapStyleMode.CITY -> false
-        MapStyleMode.NIGHT -> true
-        else -> darkTheme
-    }
+    val resolvedMapStyle = resolveMapStyleMode(vm.mapStyle, darkTheme)
+    val night = resolvedMapStyle == MapStyleMode.NIGHT || resolvedMapStyle == MapStyleMode.RETRO || resolvedMapStyle == MapStyleMode.NEON
 
     DisposableEffect(Unit) {
         onDispose {

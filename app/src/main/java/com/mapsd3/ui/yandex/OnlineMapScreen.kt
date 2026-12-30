@@ -64,6 +64,7 @@ import com.mapsd3.AppViewModel
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.map.MapStyleMode
+import com.mapsd3.ui.map.resolveMapStyleMode
 import com.mapsd3.ui.screens.MapRoundButton
 import com.yandex.mapkit.logo.HorizontalAlignment
 import com.yandex.mapkit.logo.VerticalAlignment
@@ -96,11 +97,8 @@ fun OnlineMapScreen(
         selectedCity = null
     }
 
-    val night = when (vm.mapStyle) {
-        MapStyleMode.CITY -> false
-        MapStyleMode.NIGHT -> true
-        else -> darkTheme
-    }
+    val resolvedMapStyle = resolveMapStyleMode(vm.mapStyle, darkTheme)
+    val night = resolvedMapStyle == MapStyleMode.NIGHT || resolvedMapStyle == MapStyleMode.RETRO || resolvedMapStyle == MapStyleMode.NEON
 
     LaunchedEffect(controller.isReady) {
         if (controller.isReady) {

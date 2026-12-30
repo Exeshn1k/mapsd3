@@ -6,12 +6,12 @@
 
 | Параметр | Значение |
 | --- | --- |
-| Версия | `1.4.0` (`versionName = "1.4.0"`) — тестовая сборка |
-| `versionCode` | `5` |
+| Версия | `1.5.0` (`versionName = "1.5.0"`) — тестовая сборка |
+| `versionCode` | `6` |
 | `applicationId` / `namespace` | `com.mapsd3` |
-| Тег | `v1.4.0` |
-| GitHub Release | <https://github.com/Exeshn1k/mapsd3/releases/tag/v1.4.0> |
-| Release notes | [`releases/v1.4.0.md`](releases/v1.4.0.md) |
+| Тег | `v1.5.0` |
+| GitHub Release | <https://github.com/Exeshn1k/mapsd3/releases/tag/v1.5.0> |
+| Release notes | [`releases/v1.5.0.md`](releases/v1.5.0.md) |
 | minSdk / targetSdk / compileSdk | 26 / 37 / 37.2 |
 | Карты | OSS по умолчанию: MapLibre 13.9.0 + OpenStreetMap (MapTiler при `MAPTILER_API_KEY`); Yandex MapKit 4.45.0-full — legacy-fallback (`GEO_PROVIDER=yandex`) |
 | R8 | `isMinifyEnabled = true`, `isShrinkResources = true` (keep-правила MapKit из AAR) |
@@ -25,14 +25,14 @@
 
 | Файл | Размер | SHA-256 |
 | --- | --- | --- |
-| `mapsd3-1.4.0.apk` | 194 050 552 Б | `caeef497b93625262b77e3cb6315556a609998ece7da20b6db8178ff60cdb441` |
-| `mapsd3-1.4.0.aab` | 84 643 961 Б | `b18f28c5ff561c1275cbb4071111d3452f478049e419d3566395ba0fadbfcddf` |
-| `mapping-1.4.0.zip` | 3 771 918 Б | `dcd90bd46615a0b01dae278389cbdba933d479677788c208b1256299eeaf66dc` |
+| `mapsd3-1.5.0.apk` | 194 094 864 Б | `12626b0cbc2501124524a6298c70dfbeb699f02910ee3f2c3f4112de5c7fc1f1` |
+| `mapsd3-1.5.0.aab` | 84 734 775 Б | `7472d5e83acda84f6db15e221882d8f0127372fdac8f985e1bd12efd3ab70880` |
+| `mapping-1.5.0.zip` | 3 825 418 Б | `fbbc1e5ddb27aa4a0d88498621fc4caf53ac3edf64fd1dbf74887854d7f28bf7` |
 | `SHA256SUMS.txt` | — | содержит суммы трёх файлов выше |
 
-`mapping-1.4.0.zip` — R8 mapping для расшифровки стектрейсов релизной сборки (не нужен для установки). APK universal содержит нативные библиотеки MapLibre (`libmaplibre.so`) и Yandex MapKit (`libmaps-mobile.so`) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, поэтому весит ≈ 194 МБ; AAB — ≈ 84,6 МБ за счёт split по ABI. В 1.4.0 исправлены компас/атрибуция, навигация переведена на реальную геолокацию (`RouteTracker`), метро перерисовано в светлой классической схеме, вкладка «Транспорт» убрана, добавлены интерактивные остановки/маршруты/подсветка веток метро на карте.
+`mapping-1.5.0.zip` — R8 mapping для расшифровки стектрейсов релизной сборки (не нужен для установки). APK universal содержит нативные библиотеки MapLibre (`libmaplibre.so`) и Yandex MapKit (`libmaps-mobile.so`) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, поэтому весит ≈ 194 МБ; AAB — ≈ 84,7 МБ за счёт split по ABI. В 1.5.0 добавлены 7 тем карт (тёмная OpenFreeMap + fallback, игровые скины), домашний виджет мини-карты и расписание/онлайн-прибытие остановок.
 
-> Если после финальной пересборки размеры или хеши изменились, обновите таблицу выше, `SHA256SUMS.txt` и [`releases/v1.4.0.md`](releases/v1.4.0.md).
+> Если после финальной пересборки размеры или хеши изменились, обновите таблицу выше, `SHA256SUMS.txt` и [`releases/v1.5.0.md`](releases/v1.5.0.md).
 
 ## Ключ MapKit при сборке
 
@@ -54,7 +54,7 @@ MAPKIT_API_KEY=ваш_ключ_MapKit
 $env:MAPKIT_API_KEY = "ваш_ключ_MapKit"
 ```
 
-**В OSS-режиме (по умолчанию)** ключи не обязательны: `GEO_PROVIDER=oss`, MapLibre + OSM raster, Photon/Valhalla с fallback на Nominatim/OSRM (публичные demo); опционально `MAPTILER_API_KEY` (тайлы/стиль), `GEO_BFF_URL` (свой BFF), `GEO_OTP_URL` (OTP2), `GTFS_FEED_URL`. `MAPKIT_API_KEY` нужен только для legacy-fallback (`GEO_PROVIDER=yandex`); в CI ключей нет — сборка и тесты идут в keyless/офлайн-режиме. Релизные APK/AAB 1.4.0 собраны локально с `MAPKIT_API_KEY` (fallback) и без `MAPTILER_API_KEY` (OSM raster).
+**В OSS-режиме (по умолчанию)** ключи не обязательны: `GEO_PROVIDER=oss`, MapLibre + OSM raster, Photon/Valhalla с fallback на Nominatim/OSRM (публичные demo); опционально `MAPTILER_API_KEY` (тайлы/стиль), `GEO_BFF_URL` (свой BFF), `GEO_OTP_URL` (OTP2), `GTFS_FEED_URL`. `MAPKIT_API_KEY` нужен только для legacy-fallback (`GEO_PROVIDER=yandex`); в CI ключей нет — сборка и тесты идут в keyless/офлайн-режиме. Релизные APK/AAB 1.5.0 собраны локально с `MAPKIT_API_KEY` (fallback) и без `MAPTILER_API_KEY` (OSM raster/OpenFreeMap dark).
 
 ## Ключ подписи
 

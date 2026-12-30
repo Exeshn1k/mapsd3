@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,8 +58,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -69,6 +75,7 @@ import com.mapsd3.geo.GeoConfig
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.map.MapStyleMode
+import com.mapsd3.ui.map.MapThemes
 import com.mapsd3.ui.theme.ContrastLevel
 import com.mapsd3.ui.theme.ThemeMode
 import com.mapsd3.ui.theme.ThemePreset
@@ -283,19 +290,13 @@ fun SettingsSheet(
             )
 
             Spacer(Modifier.height(24.dp))
-            SectionLabel("Карта")
+            SectionLabel("Карта", trailing = vm.mapStyle.label)
             Spacer(Modifier.height(8.dp))
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val styles = MapStyleMode.entries
-                styles.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = vm.mapStyle == mode,
-                        onClick = { vm.updateMapStyle(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = styles.size),
-                        label = { Text(mode.label, maxLines = 1, style = MaterialTheme.typography.labelMedium) },
-                    )
-                }
-            }
+            MapThemePicker(
+                selected = vm.mapStyle,
+                darkTheme = darkTheme,
+                onSelect = { vm.updateMapStyle(it) },
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = vm.mapStyle.description,
@@ -731,6 +732,129 @@ private fun SettingsSwitchRow(
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
             )
+        }
+    }
+}
+
+@Composable
+fun MapThemePicker(
+    selected: MapStyleMode,
+    darkTheme: Boolean,
+    onSelect: (MapStyleMode) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(end = 4.dp),
+    ) {
+        items(MapStyleMode.pickerOrder, key = { it.name }) { mode ->
+            val isSelected = selected == mode
+            val swatch = MapThemes.swatch(mode, darkTheme)
+            Surface(
+                onClick = { onSelect(mode) },
+                selected = isSelected,
+                modifier = Modifier.width(118.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainerLowest,
+                contentColor = scheme.onSurface,
+                border = BorderStroke(
+                    width = if (isSelected) 2.dp else 1.dp,
+                    color = if (isSelected) scheme.primary else scheme.outlineVariant,
+                ),
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(swatch.background),
+                    ) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            // Stylised mini-map thumbnail: land block, park, river, two roads and a pin.
+                            drawRect(
+                                color = swatch.land,
+                                topLeft = Offset(size.width * 0.10f, size.height * 0.10f),
+                                size = Size(size.width * 0.52f, size.height * 0.46f),
+                            )
+                            drawCircle(
+                                color = swatch.accent.copy(alpha = 0.32f),
+                                radius = size.minDimension * 0.22f,
+                                center = Offset(size.width * 0.74f, size.height * 0.30f),
+                            )
+                            drawLine(
+                                color = swatch.water,
+                                start = Offset(-size.width * 0.08f, size.height * 0.78f),
+                                end = Offset(size.width * 1.08f, size.height * 0.64f),
+                                strokeWidth = size.height * 0.20f,
+                                cap = StrokeCap.Round,
+                            )
+                            drawLine(
+                                color = swatch.road,
+                                start = Offset(size.width * 0.08f, size.height * 0.68f),
+                                end = Offset(size.width * 0.92f, size.height * 0.33f),
+                                strokeWidth = size.height * 0.075f,
+                                cap = StrokeCap.Round,
+                            )
+                            drawLine(
+                                color = swatch.road.copy(alpha = 0.72f),
+                                start = Offset(size.width * 0.28f, size.height * 0.98f),
+                                end = Offset(size.width * 0.56f, -size.height * 0.02f),
+                                strokeWidth = size.height * 0.045f,
+                                cap = StrokeCap.Round,
+                            )
+                            drawCircle(
+                                color = Color.White,
+                                radius = size.minDimension * 0.11f,
+                                center = Offset(size.width * 0.52f, size.height * 0.50f),
+                            )
+                            drawCircle(
+                                color = swatch.accent,
+                                radius = size.minDimension * 0.075f,
+                                center = Offset(size.width * 0.52f, size.height * 0.50f),
+                            )
+                        }
+                        if (isSelected) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(5.dp)
+                                    .size(20.dp),
+                                shape = CircleShape,
+                                color = scheme.primary,
+                                contentColor = scheme.onPrimary,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Выбрано",
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    Text(
+                        text = mode.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = when {
+                            mode == MapStyleMode.AUTO -> "за темой"
+                            mode.isDark -> "тёмная"
+                            else -> "светлая"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

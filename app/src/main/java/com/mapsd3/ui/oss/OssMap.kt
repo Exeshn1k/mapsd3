@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -114,6 +116,10 @@ class OssMapController {
     private var styleJson: String? = null
     private var nightMode = false
     private var appliedStyleSignature: String? = null
+    private var styleGeneration = 0
+    private var fallbackUsed = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingFallback: Runnable? = null
 
     private var pendingCamera: PendingCamera? = null
     private var pendingBounds: PendingBounds? = null
@@ -191,31 +197,70 @@ class OssMapController {
         styleUrl = url
         styleJson = json
         nightMode = night
+        // New theme/style configuration resets the one-shot URL → raster fallback state.
+        fallbackUsed = false
+        styleGeneration++
+        cancelFallbackTimer()
         applyStyleIfNeeded()
     }
 
-    private fun effectiveStyle(): Pair<String?, String> = if (!styleUrl.isNullOrBlank()) {
-        styleUrl to ""
-    } else {
-        null to (styleJson?.takeIf { it.isNotBlank() } ?: GeoConfig.osmRasterStyleJson(nightMode))
+    /**
+     * Resolved style for the current state. A URL style is tried first; if it fails (or does not load
+     * within [STYLE_LOAD_TIMEOUT_MS]) [fallbackUsed] flips and the raster [styleJson] is applied once.
+     * With no URL, [styleJson] is used as before; with both empty the built-in OSM raster style is used.
+     */
+    private fun effectiveStyle(): Pair<String?, String> {
+        val hasUrl = !styleUrl.isNullOrBlank()
+        val hasJson = !styleJson.isNullOrBlank()
+        if (hasUrl && !fallbackUsed) return styleUrl to ""
+        if (hasJson) return null to styleJson!!
+        if (hasUrl) return styleUrl to ""
+        return null to GeoConfig.osmRasterStyleJson(nightMode)
+    }
+
+    private fun cancelFallbackTimer() {
+        pendingFallback?.let { mainHandler.removeCallbacks(it) }
+        pendingFallback = null
+    }
+
+    private fun scheduleFallback(generation: Int) {
+        cancelFallbackTimer()
+        val task = Runnable {
+            if (generation != styleGeneration) return@Runnable
+            if (map == null || currentStyle != null || fallbackUsed) return@Runnable
+            if (styleJson.isNullOrBlank()) return@Runnable
+            fallbackUsed = true
+            appliedStyleSignature = null
+            applyStyleIfNeeded()
+        }
+        pendingFallback = task
+        mainHandler.postDelayed(task, STYLE_LOAD_TIMEOUT_MS)
     }
 
     private fun applyStyleIfNeeded() {
         val instance = map ?: return
         val (url, json) = effectiveStyle()
-        val signature = url ?: json
+        val signature = if (url != null) "url:$url" else "json:$json"
         if (signature == appliedStyleSignature && currentStyle != null) return
         appliedStyleSignature = signature
         currentStyle = null
         isReady = false
+        cancelFallbackTimer()
+        val generation = ++styleGeneration
+        if (url != null && !styleJson.isNullOrBlank() && !fallbackUsed) {
+            scheduleFallback(generation)
+        }
         val builder = if (url != null) Style.Builder().fromUrl(url) else Style.Builder().fromJson(json)
         instance.setStyle(builder) { style ->
-            currentStyle = style
-            isReady = true
-            renderObjects()
-            pendingBounds?.let { request ->
-                pendingBounds = null
-                fitBounds(request.bounds, request.paddingPx, request.animate)
+            if (generation == styleGeneration) {
+                cancelFallbackTimer()
+                currentStyle = style
+                isReady = true
+                renderObjects()
+                pendingBounds?.let { request ->
+                    pendingBounds = null
+                    fitBounds(request.bounds, request.paddingPx, request.animate)
+                }
             }
         }
     }
@@ -276,6 +321,9 @@ class OssMapController {
     }
 
     internal fun detach() {
+        cancelFallbackTimer()
+        styleGeneration++
+        fallbackUsed = false
         currentStyle = null
         map = null
         mapView = null
@@ -284,6 +332,11 @@ class OssMapController {
         iconCache.clear()
         currentMarkers = emptyList()
         currentPolylines = emptyList()
+    }
+
+    companion object {
+        /** How long a URL style may stay unloaded before the raster fallback is applied. */
+        internal const val STYLE_LOAD_TIMEOUT_MS = 7_000L
     }
 
     private fun renderObjects() {
@@ -436,21 +489,18 @@ fun OssMap(
     val currentCameraChanged by rememberUpdatedState(onCameraChanged)
 
     if (inspection) {
+        val placeholderColors = if (nightMode) {
+            listOf(Color(0xFF0B1220), Color(0xFF142031), Color(0xFF1E2C3F))
+        } else {
+            listOf(Color(0xFFD7E5E0), Color(0xFFC3D8D1), Color(0xFFB7D0D8))
+        }
         Box(
-            modifier = modifier.background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFFD7E5E0),
-                        Color(0xFFC3D8D1),
-                        if (nightMode) Color(0xFF16262B) else Color(0xFFB7D0D8),
-                    ),
-                ),
-            ),
+            modifier = modifier.background(Brush.linearGradient(placeholderColors)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "MapLibre · OpenStreetMap",
-                color = Color(0xFF23433D),
+                color = if (nightMode) Color(0xFFE6EDF3) else Color(0xFF23433D),
                 style = androidx.compose.ui.text.TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp),
             )
         }

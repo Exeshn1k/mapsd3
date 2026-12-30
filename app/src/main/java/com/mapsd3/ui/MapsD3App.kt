@@ -21,7 +21,10 @@ import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mapsd3.AppTab
@@ -33,6 +36,7 @@ import com.mapsd3.ui.screens.NavigatorScreen
 import com.mapsd3.ui.screens.SettingsSheet
 import com.mapsd3.ui.theme.MapsD3Theme
 import com.mapsd3.ui.theme.ThemeMode
+import com.mapsd3.widget.MiniMapWidgetProvider
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -46,6 +50,14 @@ fun MapsD3App(
         ThemeMode.SYSTEM -> systemDark
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
+    }
+    // Keep home-screen mini-map widgets in sync with the selected map skin / dark mode.
+    val widgetContext = LocalContext.current
+    val inspection = LocalInspectionMode.current
+    LaunchedEffect(vm.mapStyle, darkTheme) {
+        if (!inspection) {
+            runCatching { MiniMapWidgetProvider.updateAll(widgetContext) }
+        }
     }
 
     MapsD3Theme(

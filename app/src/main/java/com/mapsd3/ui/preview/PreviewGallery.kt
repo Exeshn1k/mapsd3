@@ -2,12 +2,17 @@ package com.mapsd3.ui.preview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.mapsd3.AppTab
 import com.mapsd3.AppViewModel
 import com.mapsd3.InMemoryPreferencesStore
@@ -17,6 +22,7 @@ import com.mapsd3.geo.GeoResult
 import com.mapsd3.ui.MapsD3App
 import com.mapsd3.ui.map.MapStyleMode
 import com.mapsd3.ui.map.rememberMapRenderStyle
+import com.mapsd3.ui.screens.MapThemePicker
 import com.mapsd3.ui.screens.NavigationActiveView
 import com.mapsd3.ui.screens.OssMapScreen
 import com.mapsd3.ui.screens.OssNavigatorScreen
@@ -61,6 +67,46 @@ fun PreviewMapNightBerry() {
             mapStyle = MapStyleMode.NIGHT,
         ),
     )
+}
+
+@Preview(name = "mapsd3 · Карта · Ретро-игра", widthDp = 412, heightDp = 915, showBackground = true)
+@Composable
+fun PreviewMapRetro() {
+    MapsD3App(
+        vm = previewViewModel(
+            themeId = "mint",
+            mode = ThemeMode.DARK,
+            mapStyle = MapStyleMode.RETRO,
+        ),
+    )
+}
+
+@Preview(name = "mapsd3 · Карта · Неон", widthDp = 412, heightDp = 915, showBackground = true)
+@Composable
+fun PreviewMapNeon() {
+    MapsD3App(
+        vm = previewViewModel(
+            themeId = "berry",
+            mode = ThemeMode.DARK,
+            mapStyle = MapStyleMode.NEON,
+        ),
+    )
+}
+
+@Preview(name = "mapsd3 · Темы карт", widthDp = 412, heightDp = 250, showBackground = true)
+@Composable
+fun PreviewMapThemes() {
+    MapsD3Theme(themeId = "lavender", darkTheme = false, contrast = ContrastLevel.STANDARD, dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                MapThemePicker(
+                    selected = MapStyleMode.AUTO,
+                    darkTheme = false,
+                    onSelect = {},
+                )
+            }
+        }
+    }
 }
 
 @Preview(name = "mapsd3 · Маршрут · Закат", widthDp = 412, heightDp = 915, showBackground = true)

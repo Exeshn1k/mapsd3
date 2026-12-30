@@ -109,6 +109,14 @@ MAPKIT_API_KEY=ваш_ключ_MapKit
 
 ---
 
+## Айдентика и материалы для магазина
+
+- **Иконка приложения** переделана в стиле Material 3 Expressive и повторяет `BrandMark`: мятный `Cookie9Sided`-бейдж (`#9FF2E2`) с тёмно-бирюзовой навигационной стрелкой (`#00201B`), жёлтый sparkle (`#FFD45C`) и глубокий бирюзовый градиент (`#008A78 → #006B5E → #003B33`). Adaptive icon состоит из `ic_launcher_background.xml`, `ic_launcher_foreground.xml` и отдельного монохромного слоя `ic_launcher_monochrome.xml` для themed icons Android 13+.
+- **Для магазина приложений:** `store/mapsd3-icon-512.png` (512 × 512, 32-бит RGBA) и `store/mapsd3-cover-1920x1080.png` (16:9, 1920 × 1080).
+- **Воспроизводимость:** `python tools/generate-brand-assets.py` (Pillow + шрифты Segoe UI) заново генерирует vector-иконки и store-ассеты; описание — [`store/README.md`](store/README.md).
+
+---
+
 ## Стек и версии
 
 | Компонент | Версия / значение | Где задано |
@@ -166,7 +174,12 @@ md3_maps/
 │       └── test/kotlin/com/mapsd3/data/  # CoreDataTest.kt (5), LiveTransitTest.kt (6)
 ├── tools/
 │   ├── generate-themes.mjs             # генератор ThemePalettes.kt и DesignTokens.json
+│   ├── generate-brand-assets.py        # иконка, adaptive icon vectors, store icon и 16:9 cover
 │   └── package.json                    # @material/material-color-utilities
+├── store/                              # материалы для магазина приложений
+│   ├── README.md                       # спецификации и хеши
+│   ├── mapsd3-icon-512.png             # иконка 512×512 (32-bit RGBA)
+│   └── mapsd3-cover-1920x1080.png      # обложка 16:9
 ├── ios/                                # iOS-заготовка (SwiftUI, см. ios/README.md); онлайн-слой пока только Android
 ├── docs/
 │   ├── YANDEX_MAPS.md                  # ключ MapKit, онлайн-слой, лимиты, приватность, troubleshooting

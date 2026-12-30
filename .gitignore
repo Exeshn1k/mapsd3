@@ -23,9 +23,12 @@ captures/
 .vscode/
 .kotlin/
 
-# Node (theme & token generator)
+# Node (theme & token generator, OSS BFF)
 tools/node_modules/
+geo-bff/node_modules/
 npm-debug.log*
+.env
+geo-bff/.env
 
 # macOS / Xcode (for the future iOS port)
 .DS_Store

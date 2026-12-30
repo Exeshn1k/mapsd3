@@ -86,8 +86,8 @@ import kotlin.math.hypot
 import kotlinx.coroutines.delay
 
 /**
- * Entry point of the Route tab. Uses Yandex Marshruty (online) when MapKit is configured,
- * and keeps the offline demo planner for previews and offline mode.
+ * Entry point of the Route tab. OSS mode (Valhalla/OSRM + OTP/GTFS) is the default; legacy Yandex
+ * Marshruty stay available only with GEO_PROVIDER=yandex and a MapKit key. Previews/offline use Canvas.
  */
 @Composable
 fun NavigatorScreen(
@@ -96,11 +96,12 @@ fun NavigatorScreen(
     modifier: Modifier = Modifier,
 ) {
     val inspection = LocalInspectionMode.current
-    val useOnline = !inspection && com.mapsd3.ui.yandex.YandexConfig.hasApiKey && vm.onlineMapsEnabled
-    if (useOnline) {
-        com.mapsd3.ui.yandex.OnlineNavigatorScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
-    } else {
-        OfflineNavigatorScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+    val useOss = !inspection && com.mapsd3.geo.GeoConfig.useOss && vm.onlineMapsEnabled
+    val useYandex = !inspection && !com.mapsd3.geo.GeoConfig.useOss && com.mapsd3.ui.yandex.YandexConfig.hasApiKey && vm.onlineMapsEnabled
+    when {
+        useOss -> OssNavigatorScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+        useYandex -> com.mapsd3.ui.yandex.OnlineNavigatorScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+        else -> OfflineNavigatorScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
     }
 }
 

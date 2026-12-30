@@ -7,11 +7,11 @@
     </base-config>
 
     <!--
-        Some public transport endpoints use roots that older Android trust stores may not ship.
-        Each official root is trusted only for its own domain; all other hosts keep system trust.
+        Some public transport/geo endpoints use roots that older Android trust stores may not ship.
+        Each official root is trusted only for its own domains; all other hosts keep system trust.
         - orgp.spb.ru: Russian Trusted Root CA (Ministry of Digital Development)
-        - mosmetro.ru: ISRG Root X1 (Let's Encrypt)
-        - moscowapp.mos.ru: GlobalSign Root R46
+        - mosmetro.ru, moscowapp.mos.ru, OSM/Nominatim/OSRM/Photon/MapTiler: official public roots
+          (ISRG Root X1 / GlobalSign Root R46) shipped for compatibility with Android 8–11.
     -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">orgp.spb.ru</domain>
@@ -32,6 +32,41 @@
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/globalsign_root_r46" />
+        </trust-anchors>
+    </domain-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">openstreetmap.org</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </domain-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">project-osrm.org</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </domain-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">openstreetmap.de</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </domain-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">komoot.io</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </domain-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">maptiler.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
         </trust-anchors>
     </domain-config>
 </network-security-config>

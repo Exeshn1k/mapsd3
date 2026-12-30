@@ -111,8 +111,9 @@ private val featuredPlaceIds = setOf(
 )
 
 /**
- * Entry point of the Map tab. With a configured Yandex MapKit key the real online map of Russia is shown;
- * otherwise (and in @Preview) the offline Canvas map remains available.
+ * Entry point of the Map tab. OSS mode (MapLibre + OpenStreetMap) is the default; legacy Yandex MapKit
+ * stays available only when GEO_PROVIDER=yandex and the MapKit key is configured. Without network/key
+ * or in @Preview the offline Canvas map is used.
  */
 @Composable
 fun MapScreen(
@@ -121,11 +122,12 @@ fun MapScreen(
     modifier: Modifier = Modifier,
 ) {
     val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
-    val useOnline = !inspection && YandexConfig.hasApiKey && vm.onlineMapsEnabled
-    if (useOnline) {
-        com.mapsd3.ui.yandex.OnlineMapScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
-    } else {
-        OfflineMapScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+    val useOss = !inspection && com.mapsd3.geo.GeoConfig.useOss && vm.onlineMapsEnabled
+    val useYandex = !inspection && !com.mapsd3.geo.GeoConfig.useOss && YandexConfig.hasApiKey && vm.onlineMapsEnabled
+    when {
+        useOss -> OssMapScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+        useYandex -> com.mapsd3.ui.yandex.OnlineMapScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
+        else -> OfflineMapScreen(vm = vm, darkTheme = darkTheme, modifier = modifier)
     }
 }
 

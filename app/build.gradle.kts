@@ -27,6 +27,14 @@ val mapkitApiKey: String = (
         ?: ""
     ).trim().replace("\\", "\\\\").replace("\"", "\\\"")
 
+// OSS geo stack configuration: local.properties (preferred) or environment, never committed.
+// Defaults follow docs/GEO_OSS_MIGRATION.md §3; keys stay empty unless provided locally.
+fun geoProperty(name: String, default: String = ""): String = (
+    localProperties.getProperty(name)
+        ?: System.getenv(name)
+        ?: default
+    ).trim().replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "com.mapsd3"
     compileSdk {
@@ -40,10 +48,30 @@ android {
         applicationId = "com.mapsd3"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
 
         buildConfigField("String", "MAPKIT_API_KEY", "\"$mapkitApiKey\"")
+
+        buildConfigField("String", "GEO_PROVIDER", "\"${geoProperty("GEO_PROVIDER", "oss")}\"")
+        buildConfigField("String", "GEO_BFF_URL", "\"${geoProperty("GEO_BFF_URL")}\"")
+        buildConfigField("String", "GEO_PHOTON_URL", "\"${geoProperty("GEO_PHOTON_URL", "https://photon.komoot.io")}\"")
+        buildConfigField("String", "GEO_VALHALLA_URL", "\"${geoProperty("GEO_VALHALLA_URL", "https://valhalla1.openstreetmap.de")}\"")
+        buildConfigField("String", "GEO_OTP_URL", "\"${geoProperty("GEO_OTP_URL")}\"")
+        buildConfigField("String", "GTFS_FEED_URL", "\"${geoProperty("GTFS_FEED_URL")}\"")
+        buildConfigField("String", "MAPTILER_API_KEY", "\"${geoProperty("MAPTILER_API_KEY")}\"")
+        buildConfigField("String", "GEO_STYLE_URL", "\"${geoProperty("GEO_STYLE_URL")}\"")
+        buildConfigField("String", "OSM_TILE_URL", "\"${geoProperty("OSM_TILE_URL", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")}\"")
+        // Keyless fallbacks verified on 30.12.2026 (Photon/Valhalla are primary; see docs/GEO_OSS_MIGRATION.md).
+        buildConfigField("String", "GEO_NOMINATIM_URL", "\"${geoProperty("GEO_NOMINATIM_URL", "https://nominatim.openstreetmap.org")}\"")
+        buildConfigField("String", "GEO_OSRM_URL", "\"${geoProperty("GEO_OSRM_URL", "https://router.project-osrm.org")}\"")
+        buildConfigField("String", "GEO_OSRM_FOOT_URL", "\"${geoProperty("GEO_OSRM_FOOT_URL", "https://routing.openstreetmap.de/routed-foot")}\"")
+        buildConfigField("String", "GEO_OSRM_BIKE_URL", "\"${geoProperty("GEO_OSRM_BIKE_URL", "https://routing.openstreetmap.de/routed-bike")}\"")
+        // Verified keyless mirrors used only as DirectOssBackend fallback when Photon/Valhalla are unreachable.
+        buildConfigField("String", "GEO_NOMINATIM_URL", "\"${geoProperty("GEO_NOMINATIM_URL", "https://nominatim.openstreetmap.org")}\"")
+        buildConfigField("String", "GEO_OSRM_URL", "\"${geoProperty("GEO_OSRM_URL", "https://router.project-osrm.org")}\"")
+        buildConfigField("String", "GEO_OSRM_FOOT_URL", "\"${geoProperty("GEO_OSRM_FOOT_URL", "https://routing.openstreetmap.de/routed-foot")}\"")
+        buildConfigField("String", "GEO_OSRM_BIKE_URL", "\"${geoProperty("GEO_OSRM_BIKE_URL", "https://routing.openstreetmap.de/routed-bike")}\"")
     }
 
     signingConfigs {
@@ -108,10 +136,13 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.yandex.maps)
+    // OSS map renderer (BSD-2-Clause, no API key required).
+    implementation(libs.maplibre.android)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     // Real org.json for JVM unit tests of the transport API parsers (Android runtime ships it).
     testImplementation("org.json:json:20240303")
 }

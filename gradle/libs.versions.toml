@@ -6,6 +6,8 @@ activityCompose = "1.12.4"
 lifecycle = "2.10.0"
 coreKtx = "1.19.1"
 yandexMaps = "4.45.0-full"
+# Latest stable classic release on Maven Central (metadata latest is 2026.11.2-globe; verified 2026-12-30).
+maplibre = "13.9.0"
 junit = "4.13.2"
 
 [libraries]
@@ -22,6 +24,8 @@ androidx-compose-foundation = { group = "androidx.compose.foundation", name = "f
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 yandex-maps = { group = "com.yandex.android", name = "maps.mobile", version.ref = "yandexMaps" }
+maplibre-android = { group = "org.maplibre.gl", name = "android-sdk", version.ref = "maplibre" }
+coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version = "1.10.2" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

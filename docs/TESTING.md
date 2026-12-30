@@ -1,6 +1,6 @@
 # Тестирование «mapsd3»
 
-> **Актуально для 1.2.0:** 54 JVM-теста (core 5, app 49: `AppStateTest` 8, `TransportApiTest` 8, `OnlineHelpersTest` 33), 13 `@Preview`. Реальные источники транспорта и метро и их проверка описаны в [`TRANSPORT_DATA.md`](TRANSPORT_DATA.md). Часть разделов ниже про демо-live и старые 50 тестов относится к 1.1.0.
+> **Актуально для 1.3.0:** 78 JVM-тестов (core 5; app 73: `AppStateTest` 8, `GeoLayerTest` 10, `MetroUxTest` 14, `TransportApiTest` 8, `OnlineHelpersTest` 33), 16 `@Preview`. OSS-слой карт (MapLibre/OSM/Photon/Nominatim/Valhalla/OSRM/OTP/GTFS) и его проверка — в [`GEO_OSS_MIGRATION.md`](GEO_OSS_MIGRATION.md); метро по городу и читаемость — в [`METRO_UX.md`](METRO_UX.md); реальные источники транспорта — в [`TRANSPORT_DATA.md`](TRANSPORT_DATA.md). Часть разделов ниже про демо-live и старые 50 тестов относится к 1.1.0.
 
 ## 1. Подход
 

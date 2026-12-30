@@ -38,15 +38,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Subway
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -61,8 +67,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,20 +87,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapsd3.AppViewModel
-import com.mapsd3.data.MetroData
 import com.mapsd3.data.MetroLine
 import com.mapsd3.data.MetroLineSummary
 import com.mapsd3.data.MetroStation
+import com.mapsd3.metro.MetroCity
+import com.mapsd3.metro.MetroCityRegistry
+import com.mapsd3.metro.MetroCityResolver
+import com.mapsd3.metro.MetroColorContrast
+import com.mapsd3.metro.MetroLineBadge
+import com.mapsd3.metro.MetroReadabilityPolicy
+import com.mapsd3.metro.MetroZoomTier
+import com.mapsd3.metro.toArgbLong
 import com.mapsd3.transport.MosMetroApi
 import com.mapsd3.transport.MosMetroTrain
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.components.LiveDot
-import com.mapsd3.ui.components.RouteBadge
 import com.mapsd3.ui.components.ScreenHeader
-import com.mapsd3.ui.components.onColor
 import com.mapsd3.ui.components.pluralRu
 import com.mapsd3.ui.map.MapCameraState
 import com.mapsd3.ui.map.MetroMap
+import com.mapsd3.geo.GeoLatLon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -109,11 +123,103 @@ fun MetroScreen(
     val scope = rememberCoroutineScope()
     val inspection = LocalInspectionMode.current
     val chipListState = rememberLazyListState()
+    val locationAccess = rememberOssLocationAccess()
 
     var activeLineId by rememberSaveable { mutableStateOf(initialLineId) }
     var selectedStationId by rememberSaveable { mutableStateOf(initialStationId) }
     var searchOpen by remember { mutableStateOf(false) }
     var lineSheetId by remember { mutableStateOf<String?>(null) }
+
+    // City state: selected city is saved; detection outside the supported bbox shows an honest empty state.
+    var cityId by rememberSaveable { mutableStateOf(MetroCityRegistry.defaultCity().id) }
+    var cityUnavailable by rememberSaveable { mutableStateOf(false) }
+    var detectPending by remember { mutableStateOf(false) }
+    var detectStartedAt by remember { mutableLongStateOf(0L) }
+    var locationMessage by remember { mutableStateOf<String?>(null) }
+    var cityMenuOpen by remember { mutableStateOf(false) }
+
+    val selectedCity = MetroCityRegistry.byId(cityId) ?: MetroCityRegistry.defaultCity()
+    val source = MetroCityRegistry.sourceFor(selectedCity.id)
+    val cityLines = remember(source) { source?.lines().orEmpty() }
+    val showMap = !cityUnavailable && selectedCity.isAvailable && source != null && cityLines.isNotEmpty()
+    val activeCity: MetroCity? = if (showMap) selectedCity else null
+    val sourceLabel = if (selectedCity.sourceId == MetroCityRegistry.MOSCOW_SOURCE_ID) {
+        "схема MosMetro"
+    } else {
+        "схема ${selectedCity.sourceId}"
+    }
+
+    val lineSummaries = remember(cityLines) {
+        cityLines.map { line ->
+            MetroLineSummary(
+                id = line.id,
+                number = line.number,
+                name = line.name,
+                color = line.color,
+                stationCount = line.stations.size,
+                description = line.description,
+            )
+        }
+    }
+    val lineLookup: (String) -> MetroLine? = remember(cityLines) {
+        val byId = cityLines.associateBy { it.id }
+        val byNumber = cityLines.associateBy { it.number }
+        val lookup: (String) -> MetroLine? = { id -> byId[id] ?: byNumber[id] }
+        lookup
+    }
+    val stationByApiLookup: (Int) -> MetroStation? = remember(cityLines) {
+        val map = cityLines.asSequence().flatMap { it.stations.asSequence() }.associateBy { it.apiId }
+        val lookup: (Int) -> MetroStation? = { apiId -> map[apiId] }
+        lookup
+    }
+    val entries = remember(cityLines) {
+        cityLines.flatMap { line -> line.stations.map { line to it } }
+    }
+    val activeLine = remember(cityLines, activeLineId) {
+        activeLineId?.let { lineLookup(it) }
+    }
+    val selectedEntry = selectedStationId?.let { id -> entries.firstOrNull { it.second.id == id } }
+    val zoomTier by remember(camera) {
+        derivedStateOf { MetroReadabilityPolicy.tierFor(camera.zoom) }
+    }
+
+    fun resetMapView() {
+        activeLineId = null
+        selectedStationId = null
+        lineSheetId = null
+        scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+    }
+
+    fun applyDetectedPoint(point: GeoLatLon) {
+        detectPending = false
+        val detected = MetroCityResolver.detect(point.lat, point.lon)
+        if (detected != null) {
+            val changed = cityId != detected.id || cityUnavailable
+            cityId = detected.id
+            cityUnavailable = false
+            locationMessage = null
+            if (changed) {
+                activeLineId = null
+                selectedStationId = null
+                scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+            }
+        } else {
+            cityUnavailable = true
+            locationMessage = null
+            activeLineId = null
+            selectedStationId = null
+            lineSheetId = null
+            searchOpen = false
+        }
+    }
+
+    fun requestCityDetection() {
+        if (inspection || detectPending) return
+        detectPending = true
+        detectStartedAt = System.currentTimeMillis()
+        locationMessage = null
+        locationAccess.request()
+    }
 
     // Back steps out of a selected line before leaving the Metro tab.
     BackHandler(enabled = activeLineId != null && lineSheetId == null) {
@@ -121,13 +227,30 @@ fun MetroScreen(
         selectedStationId = null
     }
 
-    val entries = remember {
-        MetroData.lines.flatMap { line -> line.stations.map { line to it } }
+    // Fresh coordinates from the system LocationManager (no Yandex/MapKit key needed).
+    LaunchedEffect(detectPending, OssLocationHolder.lastPoint, OssLocationHolder.lastUpdatedAt, locationAccess.granted) {
+        if (!detectPending) return@LaunchedEffect
+        val point = OssLocationHolder.lastPoint ?: return@LaunchedEffect
+        if (OssLocationHolder.lastUpdatedAt < detectStartedAt) return@LaunchedEffect
+        applyDetectedPoint(point)
     }
-    val activeLine = activeLineId?.let { MetroData.lineById(it) }
-    val selectedEntry = selectedStationId?.let { id -> entries.firstOrNull { it.second.id == id } }
 
-    val lineBounds = remember(activeLineId) {
+    // Fallback: if no fresh fix arrived in time, use the last known point or explain the failure.
+    LaunchedEffect(detectPending, detectStartedAt) {
+        if (!detectPending || inspection) return@LaunchedEffect
+        delay(12_000)
+        if (detectPending) {
+            val cached = OssLocationHolder.lastPoint
+            if (cached != null) {
+                applyDetectedPoint(cached)
+            } else {
+                detectPending = false
+                locationMessage = "Не удалось получить координаты. Разрешите доступ к геолокации и попробуйте снова."
+            }
+        }
+    }
+
+    val lineBounds = remember(activeLineId, activeLine) {
         activeLine?.let { line ->
             var minX = Float.MAX_VALUE
             var minY = Float.MAX_VALUE
@@ -151,8 +274,8 @@ fun MetroScreen(
     }
 
     // Keep the active line's chip visible in the horizontal line picker.
-    LaunchedEffect(activeLineId, inspection) {
-        val index = MetroData.lineSummaries.indexOfFirst { it.id == activeLineId }
+    LaunchedEffect(activeLineId, inspection, lineSummaries) {
+        val index = lineSummaries.indexOfFirst { it.id == activeLineId }
         if (index >= 0) {
             val target = index + 1
             if (inspection) chipListState.scrollToItem(target) else chipListState.animateScrollToItem(target)
@@ -175,6 +298,15 @@ fun MetroScreen(
         }
     }
 
+    val stationCount = cityLines.sumOf { it.stations.size }
+    val headerSubtitle = if (activeCity == null) {
+        val where = if (cityUnavailable) "Город не определён" else selectedCity.name
+        "$where · схема метро не подключена"
+    } else {
+        "${selectedCity.name} · ${cityLines.size} ${pluralRu(cityLines.size, "линия", "линии", "линий")} · " +
+            "$stationCount ${pluralRu(stationCount, "станция", "станции", "станций")} · $sourceLabel"
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -183,8 +315,7 @@ fun MetroScreen(
     ) {
         ScreenHeader(
             title = "Метро",
-            subtitle = "${MetroData.lines.size} ${pluralRu(MetroData.lines.size, "линия", "линии", "линий")} · " +
-                "${MetroData.lines.sumOf { it.stations.size }} ${pluralRu(MetroData.lines.sumOf { it.stations.size }, "станция", "станции", "станций")} · схема MosMetro",
+            subtitle = headerSubtitle,
             trailing = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeaderRoundButton(icon = Icons.Rounded.Search, description = "Поиск станции") { searchOpen = true }
@@ -193,135 +324,267 @@ fun MetroScreen(
             },
         )
 
-        LazyRow(
-            state = chipListState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
+        // City picker + auto-detection by location.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            item(key = "all") {
-                MetroFilterChip(
-                    label = "Все линии",
-                    number = null,
-                    color = scheme.primary,
-                    selected = activeLineId == null,
-                    onClick = {
-                        activeLineId = null
-                        selectedStationId = null
-                        scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
-                    },
-                )
+            Box {
+                Surface(
+                    onClick = { cityMenuOpen = true },
+                    shape = RoundedCornerShape(50),
+                    color = scheme.surfaceContainerLow,
+                    contentColor = scheme.onSurface,
+                    border = BorderStroke(1.dp, scheme.outlineVariant),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Rounded.Place, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = if (cityUnavailable) "Город не определён" else selectedCity.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                DropdownMenu(
+                    expanded = cityMenuOpen,
+                    onDismissRequest = { cityMenuOpen = false },
+                    containerColor = scheme.surfaceContainerLow,
+                ) {
+                    MetroCityRegistry.cities.forEach { city ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(city.name, style = MaterialTheme.typography.titleSmallEmphasized)
+                                    Text(
+                                        text = if (city.isAvailable) city.region else (city.unavailableReason ?: city.region),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.Place, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = if (city.id == selectedCity.id && !cityUnavailable) {
+                                { Icon(Icons.Rounded.Check, contentDescription = "Выбрано", modifier = Modifier.size(18.dp)) }
+                            } else {
+                                null
+                            },
+                            enabled = city.isAvailable,
+                            onClick = {
+                                cityMenuOpen = false
+                                cityId = city.id
+                                cityUnavailable = false
+                                detectPending = false
+                                locationMessage = null
+                                resetMapView()
+                            },
+                        )
+                    }
+                }
             }
-            items(MetroData.lineSummaries, key = { it.id }) { summary ->
-                val selected = activeLineId == summary.id
-                MetroFilterChip(
-                    label = summary.name,
-                    number = summary.number,
-                    color = Color(summary.color),
-                    selected = selected,
-                    onClick = {
-                        MetroData.lineById(summary.id)?.let { selectLine(it) }
-                    },
-                )
+
+            Surface(
+                onClick = { requestCityDetection() },
+                enabled = !detectPending,
+                shape = RoundedCornerShape(50),
+                color = if (detectPending) scheme.surfaceContainerHigh else scheme.secondaryContainer,
+                contentColor = if (detectPending) scheme.onSurfaceVariant else scheme.onSecondaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (detectPending) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = scheme.primary,
+                        )
+                    } else {
+                        Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    Text(
+                        text = if (detectPending) "Определяем город…" else "Определить город",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
 
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            MetroMap(
-                camera = camera,
-                activeLineId = activeLineId,
-                selectedStationId = selectedStationId,
-                onStationClick = { station ->
-                    val entry = entries.firstOrNull { it.second.id == station.id }
-                    if (selectedStationId == station.id) {
-                        selectedStationId = null
-                    } else {
-                        selectedStationId = station.id
-                        if (entry != null && activeLineId != null && activeLineId != entry.first.id && !station.isInterchange) {
-                            activeLineId = entry.first.id
+        if (activeCity != null && cityLines.isNotEmpty()) {
+            LazyRow(
+                state = chipListState,
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "all") {
+                    MetroFilterChip(
+                        label = "Все линии",
+                        number = null,
+                        color = scheme.primary,
+                        textColor = scheme.onPrimary,
+                        selected = activeLineId == null,
+                        onClick = {
+                            activeLineId = null
+                            selectedStationId = null
+                            scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+                        },
+                    )
+                }
+                items(lineSummaries, key = { it.id }) { summary ->
+                    val selected = activeLineId == summary.id
+                    val lineText = lineLookup(summary.id)?.textColor ?: 0xFFFFFFFFL
+                    MetroFilterChip(
+                        label = summary.name,
+                        number = summary.number,
+                        color = Color(summary.color),
+                        textColor = Color(lineText),
+                        selected = selected,
+                        onClick = {
+                            lineLookup(summary.id)?.let { selectLine(it) }
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                MetroMap(
+                    camera = camera,
+                    activeLineId = activeLineId,
+                    selectedStationId = selectedStationId,
+                    lines = cityLines,
+                    onStationClick = { station ->
+                        val entry = entries.firstOrNull { it.second.id == station.id }
+                        if (selectedStationId == station.id) {
+                            selectedStationId = null
+                        } else {
+                            selectedStationId = station.id
+                            if (entry != null && activeLineId != null && activeLineId != entry.first.id && !station.isInterchange) {
+                                activeLineId = entry.first.id
+                            }
+                            scope.launch {
+                                camera.focusOn(
+                                    station.x,
+                                    station.y,
+                                    targetZoom = max(camera.zoom, 1.9f),
+                                    verticalBias = -0.12f,
+                                )
+                            }
                         }
-                        scope.launch {
-                            camera.focusOn(
-                                station.x,
-                                station.y,
-                                targetZoom = max(camera.zoom, 1.9f),
-                                verticalBias = -0.12f,
+                    },
+                    onMapTap = { selectedStationId = null },
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                // Map controls.
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp)
+                        .padding(top = 40.dp, bottom = if (selectedEntry != null) 360.dp else 150.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MapRoundButton(icon = Icons.Rounded.Add, contentDescription = "Приблизить") { camera.zoomBy(1.3f) }
+                    MapRoundButton(icon = Icons.Rounded.Remove, contentDescription = "Отдалить") { camera.zoomBy(0.77f) }
+                    MapRoundButton(icon = Icons.Rounded.Map, contentDescription = "Вся схема") {
+                        activeLineId = null
+                        selectedStationId = null
+                        scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+                    }
+                }
+
+                // Bottom overlay card.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    AnimatedContent(
+                        targetState = when {
+                            selectedEntry != null -> "station:${selectedEntry.second.id}"
+                            activeLine != null -> "line:${activeLine.id}"
+                            else -> "hint"
+                        },
+                        transitionSpec = {
+                            (slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 3 } + fadeIn()) togetherWith
+                                (slideOutVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 4 } + fadeOut())
+                        },
+                        label = "metroBottomCard",
+                    ) { key ->
+                        when {
+                            key.startsWith("station:") && selectedEntry != null -> MetroStationCard(
+                                station = selectedEntry.second,
+                                lineLookup = lineLookup,
+                                stationByApi = stationByApiLookup,
+                                liveTrainsEnabled = selectedCity.sourceId == MetroCityRegistry.MOSCOW_SOURCE_ID,
+                                onClose = { selectedStationId = null },
+                                onShowOnMap = {
+                                    val station = selectedEntry.second
+                                    vm.requestMapFocus(
+                                        x = station.x,
+                                        y = station.y,
+                                        title = station.name,
+                                        subtitle = "Станция метро · MosMetro",
+                                    )
+                                },
+                                onLineInfo = { lineSheetId = selectedEntry.first.id },
+                            )
+                            key.startsWith("line:") && activeLine != null -> MetroLineCard(
+                                line = activeLine,
+                                sourceLabel = if (selectedCity.sourceId == MetroCityRegistry.MOSCOW_SOURCE_ID) "Схема MosMetro" else "Схема ${selectedCity.sourceId}",
+                                onClose = {
+                                    activeLineId = null
+                                    selectedStationId = null
+                                    scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
+                                },
+                                onOpenScheme = { lineSheetId = activeLine.id },
+                            )
+                            else -> MetroHintCard(
+                                overview = zoomTier == MetroZoomTier.OVERVIEW,
+                                lineCount = cityLines.size,
+                                stationCount = stationCount,
                             )
                         }
                     }
+                }
+            }
+        } else {
+            MetroCityUnavailableState(
+                cityName = selectedCity.name,
+                reason = selectedCity.unavailableReason,
+                detectPending = detectPending,
+                locationMessage = locationMessage,
+                onOpenMoscow = {
+                    cityId = MetroCityRegistry.MOSCOW_ID
+                    cityUnavailable = false
+                    detectPending = false
+                    locationMessage = null
+                    resetMapView()
                 },
-                onMapTap = { selectedStationId = null },
-                modifier = Modifier.fillMaxSize(),
+                onRetry = { requestCityDetection() },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
             )
-
-            // Map controls.
-            Column(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 12.dp)
-                    .padding(top = 40.dp, bottom = if (selectedEntry != null) 360.dp else 150.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                MapRoundButton(icon = Icons.Rounded.Add, contentDescription = "Приблизить") { camera.zoomBy(1.3f) }
-                MapRoundButton(icon = Icons.Rounded.Remove, contentDescription = "Отдалить") { camera.zoomBy(0.77f) }
-                MapRoundButton(icon = Icons.Rounded.Map, contentDescription = "Вся схема") {
-                    activeLineId = null
-                    selectedStationId = null
-                    scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
-                }
-            }
-
-            // Bottom overlay card.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            ) {
-                AnimatedContent(
-                    targetState = when {
-                        selectedEntry != null -> "station:${selectedEntry.second.id}"
-                        activeLine != null -> "line:${activeLine.id}"
-                        else -> "hint"
-                    },
-                    transitionSpec = {
-                        (slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 3 } + fadeIn()) togetherWith
-                            (slideOutVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 4 } + fadeOut())
-                    },
-                    label = "metroBottomCard",
-                ) { key ->
-                    when {
-                        key.startsWith("station:") && selectedEntry != null -> MetroStationCard(
-                            station = selectedEntry.second,
-                            onClose = { selectedStationId = null },
-                            onShowOnMap = {
-                                val station = selectedEntry.second
-                                vm.requestMapFocus(
-                                    x = station.x,
-                                    y = station.y,
-                                    title = station.name,
-                                    subtitle = "Станция метро · MosMetro",
-                                )
-                            },
-                            onLineInfo = { lineSheetId = selectedEntry.first.id },
-                        )
-                        key.startsWith("line:") && activeLine != null -> MetroLineCard(
-                            line = activeLine,
-                            onClose = {
-                                activeLineId = null
-                                selectedStationId = null
-                                scope.launch { camera.focusBounds(70f, 35f, 930f, 730f, fillX = 0.92f, fillY = 0.8f, verticalBias = 0f) }
-                            },
-                            onOpenScheme = { lineSheetId = activeLine.id },
-                        )
-                        else -> MetroHintCard()
-                    }
-                }
-            }
         }
     }
 
@@ -344,6 +607,8 @@ fun MetroScreen(
     if (sheetLineId != null) {
         MetroLineSheet(
             lineId = sheetLineId,
+            lineLookup = lineLookup,
+            sourceLabel = sourceLabel.replaceFirstChar { it.uppercase() },
             onSelectStation = { line, station ->
                 lineSheetId = null
                 activeLineId = line.id
@@ -381,6 +646,7 @@ private fun MetroFilterChip(
     label: String,
     number: String?,
     color: Color,
+    textColor: Color,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -390,8 +656,11 @@ private fun MetroFilterChip(
         animationSpec = spring(dampingRatio = 1f, stiffness = 1600f),
         label = "metroChipContainer",
     )
+    val selectedContent = Color(
+        MetroColorContrast.textOn(color.toArgbLong(), textColor.toArgbLong()),
+    )
     val content by animateColorAsState(
-        targetValue = if (selected) color.onColor() else scheme.onSurface,
+        targetValue = if (selected) selectedContent else scheme.onSurface,
         animationSpec = spring(dampingRatio = 1f, stiffness = 1600f),
         label = "metroChipContent",
     )
@@ -408,7 +677,7 @@ private fun MetroFilterChip(
     ) {
         Row(
             modifier = Modifier.padding(
-                start = if (number != null) 5.dp else 14.dp,
+                start = if (number != null) 6.dp else 14.dp,
                 end = 12.dp,
                 top = 5.dp,
                 bottom = 5.dp,
@@ -417,21 +686,30 @@ private fun MetroFilterChip(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             if (number != null) {
-                val badgeColor = if (selected) Color.White.copy(alpha = 0.94f) else color
-                Surface(
-                    modifier = Modifier.size(26.dp),
-                    shape = CircleShape,
-                    color = badgeColor,
-                    contentColor = badgeColor.onColor(),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = number,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
-                    }
+                if (selected) {
+                    val badgeSurface = scheme.surface
+                    val surfaceArgb = badgeSurface.toArgbLong()
+                    val ensured = Color(
+                        MetroColorContrast.ensureContrast(
+                            color = color.toArgbLong(),
+                            background = surfaceArgb,
+                            minRatio = MetroColorContrast.MIN_TEXT_CONTRAST,
+                            darkTheme = MetroColorContrast.isDark(surfaceArgb),
+                        ),
+                    )
+                    MetroLineBadge(
+                        number = number,
+                        color = badgeSurface,
+                        textColor = ensured,
+                        size = 26.dp,
+                    )
+                } else {
+                    MetroLineBadge(
+                        number = number,
+                        color = color,
+                        textColor = textColor,
+                        size = 26.dp,
+                    )
                 }
             }
             Text(
@@ -445,7 +723,114 @@ private fun MetroFilterChip(
 }
 
 @Composable
-private fun MetroHintCard() {
+private fun MetroCityUnavailableState(
+    cityName: String,
+    reason: String?,
+    detectPending: Boolean,
+    locationMessage: String?,
+    onOpenMoscow: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(32.dp),
+            color = scheme.surfaceContainerLow,
+            contentColor = scheme.onSurface,
+            shadowElevation = 6.dp,
+            tonalElevation = 1.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Surface(
+                    modifier = Modifier.size(68.dp),
+                    shape = CircleShape,
+                    color = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.MyLocation,
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "Схема метро для этого города пока не подключена",
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = when {
+                        locationMessage != null -> locationMessage
+                        detectPending -> "Определяем местоположение…"
+                        reason != null -> "«$cityName»: $reason"
+                        else -> "Мы определили местоположение вне зоны Москвы и Московской области. " +
+                            "Сейчас доступна только официальная схема MosMetro; другие города добавляются " +
+                            "только при наличии реального источника."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Button(
+                        onClick = onOpenMoscow,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) {
+                        Icon(Icons.Rounded.Subway, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Открыть Москву", style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1)
+                    }
+                    FilledTonalButton(
+                        onClick = onRetry,
+                        enabled = !detectPending,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                    ) {
+                        if (detectPending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = scheme.primary,
+                            )
+                        } else {
+                            Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text("Повторить", style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetroHintCard(
+    overview: Boolean,
+    lineCount: Int,
+    stationCount: Int,
+) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -472,14 +857,24 @@ private fun MetroHintCard() {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Исследуйте метро", style = MaterialTheme.typography.titleMediumEmphasized)
                 Text(
-                    "Выберите линию сверху или коснитесь станции на схеме",
+                    if (overview) "Увеличьте схему, чтобы увидеть станции и выбрать линию"
+                    else "Выберите линию сверху или коснитесь станции на схеме",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("${MetroData.lines.size} линий", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
-                Text("${MetroData.lines.sumOf { it.stations.size }} станций", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                Text(
+                    "${lineCount} ${pluralRu(lineCount, "линия", "линии", "линий")}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary,
+                )
+                Text(
+                    "${stationCount} ${pluralRu(stationCount, "станция", "станции", "станций")}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -488,12 +883,15 @@ private fun MetroHintCard() {
 @Composable
 private fun MetroStationCard(
     station: MetroStation,
+    lineLookup: (String) -> MetroLine?,
+    stationByApi: (Int) -> MetroStation?,
+    liveTrainsEnabled: Boolean,
     onClose: () -> Unit,
     onShowOnMap: () -> Unit,
     onLineInfo: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val lineNames = station.lines.mapNotNull { MetroData.lineById(it)?.name }
+    val lineNames = station.lines.mapNotNull { lineLookup(it)?.name }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(32.dp),
@@ -506,22 +904,14 @@ private fun MetroStationCard(
             Row(verticalAlignment = Alignment.Top) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     station.lines.take(4).forEach { lineId ->
-                        val line = MetroData.lineById(lineId)
+                        val line = lineLookup(lineId)
                         if (line != null) {
-                            Surface(
-                                modifier = Modifier.size(32.dp),
-                                shape = CircleShape,
+                            MetroLineBadge(
+                                number = line.number,
                                 color = Color(line.color),
-                                contentColor = Color(line.textColor),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = line.number,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
+                                textColor = Color(line.textColor),
+                                size = 32.dp,
+                            )
                         }
                     }
                 }
@@ -560,7 +950,7 @@ private fun MetroStationCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(10.dp))
-            MetroLiveTrainsSection(station = station)
+            MetroLiveTrainsSection(station = station, stationByApi = stationByApi, enabled = liveTrainsEnabled)
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -594,16 +984,20 @@ private fun MetroStationCard(
 }
 
 @Composable
-private fun MetroLiveTrainsSection(station: MetroStation) {
+private fun MetroLiveTrainsSection(
+    station: MetroStation,
+    stationByApi: (Int) -> MetroStation?,
+    enabled: Boolean,
+) {
     val scheme = MaterialTheme.colorScheme
     val inspection = LocalInspectionMode.current
     var trains by remember(station.apiId) { mutableStateOf<List<MosMetroTrain>?>(null) }
-    var loading by remember(station.apiId) { mutableStateOf(!inspection) }
+    var loading by remember(station.apiId) { mutableStateOf(!inspection && enabled) }
     var error by remember(station.apiId) { mutableStateOf<String?>(null) }
     var retryNonce by remember(station.apiId) { mutableIntStateOf(0) }
 
-    LaunchedEffect(station.apiId, retryNonce) {
-        if (inspection) return@LaunchedEffect
+    LaunchedEffect(station.apiId, retryNonce, enabled) {
+        if (inspection || !enabled) return@LaunchedEffect
         while (true) {
             try {
                 trains = MosMetroApi.fetchTrains(station.apiId)
@@ -627,7 +1021,7 @@ private fun MetroLiveTrainsSection(station: MetroStation) {
                 LiveDot(label = "Ближайшие поезда")
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "MosMetro · онлайн",
+                    text = if (enabled) "MosMetro · онлайн" else "онлайн-табло недоступно",
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                 )
@@ -636,6 +1030,11 @@ private fun MetroLiveTrainsSection(station: MetroStation) {
             val current = trains
             val currentError = error
             when {
+                !enabled -> Text(
+                    "Онлайн-табло ближайших поездов пока подключено только для схемы MosMetro.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
                 inspection -> Text(
                     "Онлайн-табло MosMetro загружается на устройстве (prodapp.mosmetro.ru).",
                     style = MaterialTheme.typography.bodySmall,
@@ -664,8 +1063,8 @@ private fun MetroLiveTrainsSection(station: MetroStation) {
                 )
                 else -> {
                     current.take(3).forEach { train ->
-                        val prevName = MetroData.stationByApiId(train.prevStationId)?.name ?: "—"
-                        val nextName = MetroData.stationByApiId(train.nextStationId)?.name ?: "—"
+                        val prevName = stationByApi(train.prevStationId)?.name ?: "—"
+                        val nextName = stationByApi(train.nextStationId)?.name ?: "—"
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -726,11 +1125,11 @@ private fun MetroLiveTrainsSection(station: MetroStation) {
 @Composable
 private fun MetroLineCard(
     line: MetroLine,
+    sourceLabel: String,
     onClose: () -> Unit,
     onOpenScheme: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val summary = MetroData.lineSummaries.firstOrNull { it.id == line.id }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(32.dp),
@@ -741,12 +1140,17 @@ private fun MetroLineCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RouteBadge(text = line.number, color = Color(line.color), round = true, size = 46.dp)
+                MetroLineBadge(
+                    number = line.number,
+                    color = Color(line.color),
+                    textColor = Color(line.textColor),
+                    size = 46.dp,
+                )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("${line.number} · ${line.name}", style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        text = "${line.stations.size} ${pluralRu(line.stations.size, "станция", "станции", "станций")} · схема MosMetro",
+                        text = "${line.stations.size} ${pluralRu(line.stations.size, "станция", "станции", "станций")} · $sourceLabel",
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant,
                     )
@@ -777,7 +1181,7 @@ private fun MetroLineCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                InfoPill(icon = Icons.Rounded.Schedule, text = "Схема MosMetro")
+                InfoPill(icon = Icons.Rounded.Schedule, text = sourceLabel)
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = onOpenScheme,
@@ -805,10 +1209,10 @@ private fun MetroStationSearchSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
-    val unique = remember {
+    val unique = remember(entries) {
         entries.sortedByDescending { it.second.lines.size }.distinctBy { it.second.name }
     }
-    val results = remember(query) {
+    val results = remember(query, unique) {
         if (query.isBlank()) unique
         else {
             val q = query.trim().lowercase().replace('ё', 'е')
@@ -909,16 +1313,12 @@ private fun MetroStationSearchSheet(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Surface(
-                                    modifier = Modifier.size(40.dp),
-                                    shape = CircleShape,
+                                MetroLineBadge(
+                                    number = line.number,
                                     color = Color(line.color),
-                                    contentColor = Color(line.textColor),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(line.number, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                    }
-                                }
+                                    textColor = Color(line.textColor),
+                                    size = 40.dp,
+                                )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(station.name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -949,11 +1349,12 @@ private fun MetroStationSearchSheet(
 @Composable
 private fun MetroLineSheet(
     lineId: String,
+    lineLookup: (String) -> MetroLine?,
+    sourceLabel: String,
     onSelectStation: (MetroLine, MetroStation) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val line = MetroData.lineById(lineId) ?: return
-    val summary: MetroLineSummary? = MetroData.lineSummaries.firstOrNull { it.id == line.id }
+    val line = lineLookup(lineId) ?: return
     val scheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -972,7 +1373,12 @@ private fun MetroLineSheet(
                 .navigationBarsPadding(),
         ) {
             Row(verticalAlignment = Alignment.Top) {
-                RouteBadge(text = line.number, color = Color(line.color), round = true, size = 56.dp)
+                MetroLineBadge(
+                    number = line.number,
+                    color = Color(line.color),
+                    textColor = Color(line.textColor),
+                    size = 56.dp,
+                )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(line.name, style = MaterialTheme.typography.headlineSmallEmphasized)
@@ -987,7 +1393,7 @@ private fun MetroLineSheet(
             Spacer(Modifier.height(10.dp))
             Text(line.description, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
             Spacer(Modifier.height(14.dp))
-            InfoPill(icon = Icons.Rounded.Subway, text = "Официальная схема MosMetro")
+            InfoPill(icon = Icons.Rounded.Subway, text = "Официальная $sourceLabel")
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Ближайшие поезда в реальном времени открываются в карточке станции.",

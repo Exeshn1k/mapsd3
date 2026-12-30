@@ -6,14 +6,14 @@
 
 | Параметр | Значение |
 | --- | --- |
-| Версия | `1.2.0` (`versionName = "1.2.0"`) — тестовая сборка |
-| `versionCode` | `3` |
+| Версия | `1.3.0` (`versionName = "1.3.0"`) — тестовая сборка |
+| `versionCode` | `4` |
 | `applicationId` / `namespace` | `com.mapsd3` |
-| Тег | `v1.2.0` |
-| GitHub Release | <https://github.com/Exeshn1k/mapsd3/releases/tag/v1.2.0> |
-| Release notes | [`releases/v1.2.0.md`](releases/v1.2.0.md) |
+| Тег | `v1.3.0` |
+| GitHub Release | <https://github.com/Exeshn1k/mapsd3/releases/tag/v1.3.0> |
+| Release notes | [`releases/v1.3.0.md`](releases/v1.3.0.md) |
 | minSdk / targetSdk / compileSdk | 26 / 37 / 37.2 |
-| Онлайн-карты | `com.yandex.android:maps.mobile:4.45.0-full` (Maven Central), ключ `MAPKIT_API_KEY` при сборке |
+| Карты | OSS по умолчанию: MapLibre 13.9.0 + OpenStreetMap (MapTiler при `MAPTILER_API_KEY`); Yandex MapKit 4.45.0-full — legacy-fallback (`GEO_PROVIDER=yandex`) |
 | R8 | `isMinifyEnabled = true`, `isShrinkResources = true` (keep-правила MapKit из AAR) |
 | Подпись APK | APK Signature Scheme v2 + v3 (v1 отключён, т.к. minSdk 26) |
 | Сертификат подписи | `CN=mapsd3, OU=Mobile, O=mapsd3, L=Moscow, C=RU` |
@@ -25,14 +25,14 @@
 
 | Файл | Размер | SHA-256 |
 | --- | --- | --- |
-| `mapsd3-1.2.0.apk` | 143 425 986 Б | `39a5c21efad707c19675a04ccd88622e500b61df0f55eb05d7b455422d1307cf` |
-| `mapsd3-1.2.0.aab` | 65 850 575 Б | `cdf2ff113c59642db685c1d12509fadc8c0dd6253e81d5b1a1a6f497ade41f4c` |
-| `mapping-1.2.0.zip` | 3 355 123 Б | `f7b43eb6745b584d631d787ff7b0fb7eac5f128c0fa143e0858d09ef9235f70a` |
+| `mapsd3-1.3.0.apk` | 194 066 936 Б | `beb79e442ad6ed69dd87d999e581dfedd119a36631e41f2f84ed69802b2f99ae` |
+| `mapsd3-1.3.0.aab` | 84 739 899 Б | `8a74cc024985d173120c9ac5760d6fcfd46a3452c1798bb0b170c103d6eab774` |
+| `mapping-1.3.0.zip` | 3 846 250 Б | `2ec26ef48cf429683a242df0d43b9de176c6f44a4d0205e59562993d713a72a1` |
 | `SHA256SUMS.txt` | — | содержит суммы трёх файлов выше |
 
-`mapping-1.2.0.zip` — R8 mapping для расшифровки стектрейсов релизной сборки (не нужен для установки). APK universal: содержит нативные библиотеки MapKit (`libmaps-mobile.so`) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, поэтому весит ≈ 143 МБ (136,8 МиБ); AAB меньше (≈ 62,8 МиБ) за счёт split по ABI. В 1.2.0 добавлены реальные API транспорта и метро (`docs/TRANSPORT_DATA.md`), поэтому размер может незначительно отличаться от 1.1.0.
+`mapping-1.3.0.zip` — R8 mapping для расшифровки стектрейсов релизной сборки (не нужен для установки). APK universal содержит нативные библиотеки MapLibre (`libmaplibre.so`) и Yandex MapKit (`libmaps-mobile.so`) для `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, поэтому весит ≈ 194 МБ; AAB — ≈ 84,7 МБ за счёт split по ABI. В 1.3.0 добавлен OSS-слой карт (MapLibre/OSM/Photon/Nominatim/Valhalla/OSRM/OTP/GTFS), BFF `geo-bff/` и читаемость метро.
 
-> Если после финальной пересборки размеры или хеши изменились, обновите таблицу выше, `SHA256SUMS.txt` и [`releases/v1.2.0.md`](releases/v1.2.0.md).
+> Если после финальной пересборки размеры или хеши изменились, обновите таблицу выше, `SHA256SUMS.txt` и [`releases/v1.3.0.md`](releases/v1.3.0.md).
 
 ## Ключ MapKit при сборке
 
@@ -54,7 +54,7 @@ MAPKIT_API_KEY=ваш_ключ_MapKit
 $env:MAPKIT_API_KEY = "ваш_ключ_MapKit"
 ```
 
-**Без ключа** (`MAPKIT_API_KEY` пуст или не задан) приложение собирается и работает в офлайн-режиме: `MapKitFactory.setApiKey/initialize` не вызываются, «Карта» и «Маршрут» показывают офлайн-экраны, переключатель «Яндекс Карты (онлайн)» в настройках неактивен. **В CI ключа нет** — GitHub Actions собирает офлайн-вариант (тесты, debug APK, проверка unsigned release-сборки). Релизные APK/AAB 1.2.0 собраны локально с ключом; транспортные API (ORGP СПб, Московский транспорт, MosMetro) работают без ключа MapKit.
+**В OSS-режиме (по умолчанию)** ключи не обязательны: `GEO_PROVIDER=oss`, MapLibre + OSM raster, Photon/Valhalla с fallback на Nominatim/OSRM (публичные demo); опционально `MAPTILER_API_KEY` (тайлы/стиль), `GEO_BFF_URL` (свой BFF), `GEO_OTP_URL` (OTP2), `GTFS_FEED_URL`. `MAPKIT_API_KEY` нужен только для legacy-fallback (`GEO_PROVIDER=yandex`); в CI ключей нет — сборка и тесты идут в keyless/офлайн-режиме. Релизные APK/AAB 1.3.0 собраны локально с `MAPKIT_API_KEY` (fallback) и без `MAPTILER_API_KEY` (OSM raster).
 
 ## Ключ подписи
 

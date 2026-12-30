@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapsd3.AppViewModel
 import com.mapsd3.BuildConfig
+import com.mapsd3.geo.GeoConfig
 import com.mapsd3.ui.components.BrandMark
 import com.mapsd3.ui.components.InfoPill
 import com.mapsd3.ui.map.MapStyleMode
@@ -242,26 +243,39 @@ fun SettingsSheet(
             )
 
             Spacer(Modifier.height(24.dp))
-            SectionLabel("Онлайн-карты", trailing = if (YandexConfig.hasApiKey) "Yandex MapKit" else "ключ не задан")
+            SectionLabel(
+                "Онлайн-карты",
+                trailing = if (GeoConfig.useOss) "OSS · MapLibre" else if (YandexConfig.hasApiKey) "Yandex MapKit" else "ключ не задан",
+            )
             Spacer(Modifier.height(8.dp))
             SettingsSwitchRow(
                 icon = Icons.Rounded.Public,
-                title = "Яндекс Карты (онлайн)",
-                subtitle = if (YandexConfig.hasApiKey) {
-                    "Карта России, поиск мест и маршруты через Yandex MapKit. Выключите, чтобы вернуться к офлайн-демо."
-                } else {
-                    "Добавьте MAPKIT_API_KEY в local.properties и пересоберите приложение — сейчас работает офлайн-карта."
+                title = if (GeoConfig.useOss) "Онлайн-карты (OpenStreetMap)" else "Яндекс Карты (онлайн)",
+                subtitle = when {
+                    GeoConfig.useOss && GeoConfig.hasBff ->
+                        "MapLibre + OSM через ваш BFF (${GeoConfig.bffBaseUrl}). Выключите, чтобы вернуться к офлайн-карте."
+                    GeoConfig.useOss ->
+                        "MapLibre + OpenStreetMap: Photon/Nominatim, Valhalla/OSRM. Ключ не нужен; выключите для офлайн-карты."
+                    YandexConfig.hasApiKey ->
+                        "Карта России, поиск мест и маршруты через Yandex MapKit. Выключите, чтобы вернуться к офлайн-демо."
+                    else ->
+                        "Добавьте MAPKIT_API_KEY в local.properties и пересоберите приложение — сейчас работает офлайн-карта."
                 },
-                checked = YandexConfig.hasApiKey && vm.onlineMapsEnabled,
-                enabled = YandexConfig.hasApiKey,
+                checked = if (GeoConfig.useOss) vm.onlineMapsEnabled else YandexConfig.hasApiKey && vm.onlineMapsEnabled,
+                enabled = if (GeoConfig.useOss) true else YandexConfig.hasApiKey,
                 onCheckedChange = { vm.updateOnlineMaps(it) },
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = if (YandexConfig.hasApiKey) {
-                    "Онлайн-режим: карта, поиск и маршруты загружаются с серверов Яндекса. Офлайн-схема, метро и демо-табло остаются доступны при выключенном переключателе."
-                } else {
-                    "Онлайн-карты Яндекса выключены: ключ MapKit не найден. Офлайн-карта, метро и расписания работают без интернета."
+                text = when {
+                    GeoConfig.useOss && GeoConfig.hasBff ->
+                        "OSS-режим: карта MapLibre, поиск Photon/Nominatim и маршруты Valhalla/OSRM идут через собственный BFF. Слой пробок в OSS-режиме отключён."
+                    GeoConfig.useOss ->
+                        "OSS-режим: MapLibre + OpenStreetMap, Photon/Nominatim и Valhalla/OSRM (публичные demo-серверы с fallback). Для продакшена укажите GEO_BFF_URL или MAPTILER_API_KEY. Слой пробок в OSS-режиме отключён."
+                    YandexConfig.hasApiKey ->
+                        "Онлайн-режим: карта, поиск и маршруты загружаются с серверов Яндекса. Офлайн-схема, метро и демо-табло остаются доступны при выключенном переключателе."
+                    else ->
+                        "Онлайн-карты выключены: выберите GEO_PROVIDER=oss или добавьте MAPKIT_API_KEY. Офлайн-карта, метро и транспортные API работают без ключа."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
@@ -293,14 +307,15 @@ fun SettingsSheet(
                 SettingsSwitchRow(
                     icon = Icons.Rounded.Layers,
                     title = "Пробки на карте",
-                    subtitle = "Цветные полосы на магистралях",
-                    checked = vm.trafficOnMap,
+                    subtitle = if (GeoConfig.useOss) "В OSS-режиме отключены: нет открытого потока пробок" else "Цветные полосы на магистралях",
+                    checked = !GeoConfig.useOss && vm.trafficOnMap,
+                    enabled = !GeoConfig.useOss,
                     onCheckedChange = { vm.updateTraffic(it) },
                 )
                 SettingsSwitchRow(
                     icon = Icons.Rounded.DirectionsBus,
                     title = "Транспорт на карте",
-                    subtitle = "Живые автобусы, трамваи и электробусы",
+                    subtitle = if (GeoConfig.useOss) "LIVE-транспорт и метро — на вкладках «Транспорт» и «Метро»" else "Живые автобусы, трамваи и электробусы",
                     checked = vm.stopsOnMap,
                     onCheckedChange = { vm.updateStops(it) },
                 )

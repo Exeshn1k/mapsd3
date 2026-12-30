@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Tests & debug APK
+    name: Tests, debug APK & release build check
     runs-on: ubuntu-latest
 
     steps:
@@ -39,14 +39,16 @@ jobs:
       - name: Validate iOS foundation resources
         run: node ios/scripts/check-ios.mjs
 
-      - name: Unit tests and debug build
+      - name: Unit tests, debug APK and unsigned release validation
+        # Signed release artifacts are built locally from the git-ignored keystore;
+        # in CI the release build is intentionally unsigned and checks R8/resource shrinking.
         run: |
           chmod +x gradlew
-          ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+          ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: sputnik-maps-debug
+          name: mapsd3-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

@@ -1,8 +1,23 @@
-# Спутник — карты, навигатор и транспорт Москвы
+# mapsd3 — карты, навигатор и транспорт Москвы
 
-**«Спутник»** — офлайн-приложение для Android о Москве: стилизованная карта города, планировщик маршрутов, расписания и «живое» табло наземного транспорта, интерактивная схема метро и оформление на **Material 3 Expressive**. Всё написано на Kotlin и Jetpack Compose; данные и доменная логика вынесены в чистый Kotlin-модуль `:core`, поэтому тот же набор данных и алгоритмов используется в тестах, генераторе тем и iOS-заготовке.
+**«mapsd3»** — офлайн-приложение для Android о Москве: стилизованная карта города, планировщик маршрутов, расписания и «живое» табло наземного транспорта, интерактивная схема метро и оформление на **Material 3 Expressive**. Всё написано на Kotlin и Jetpack Compose; данные и доменная логика вынесены в чистый Kotlin-модуль `:core`, поэтому тот же набор данных и алгоритмов используется в тестах, генераторе тем и iOS-заготовке.
 
-> **Статус:** демонстрационное приложение `1.0.0`. Данные (места, дороги, маршруты, метро, транспорт) — условные и хранятся в коде; live-фид рассчитывается локально по часам, без сети и GPS. Подробности — в разделах [«Как это работает»](#как-это-работает) и [«Ограничения»](#ограничения).
+> **Статус:** первый публичный релиз **`1.0.0`**. Данные (места, дороги, маршруты, метро, транспорт) — условные и хранятся в коде; live-фид рассчитывается локально по часам, без сети и GPS. Подробности — в разделах [«Как это работает»](#как-это-работает) и [«Ограничения»](#ограничения).
+
+## Релиз 1.0.0
+
+- **GitHub Releases:** [mapsd3 v1.0.0](https://github.com/Exeshn1k/mapsd3/releases/tag/v1.0.0)
+- **CI:** [![Android CI](https://github.com/Exeshn1k/mapsd3/actions/workflows/android.yml/badge.svg)](https://github.com/Exeshn1k/mapsd3/actions/workflows/android.yml)
+- **`mapsd3-1.0.0.apk`** — подписанный release-APK для Android 8.0+ (R8/Resource Shrinker, подпись APK Signature Scheme v2 + v3, `applicationId com.mapsd3`, `versionCode 1`).
+- **`mapsd3-1.0.0.aab`** — подписанный Android App Bundle для публикации в Google Play.
+- **`SHA256SUMS.txt`** — контрольные суммы ассетов.
+- Инструкция по воспроизведению релиза и настройке подписи — [`docs/RELEASE.md`](docs/RELEASE.md).
+
+```powershell
+# установить подписанный релиз на подключённое устройство
+adb install -r mapsd3-1.0.0.apk
+adb shell am start -n com.mapsd3/.MainActivity
+```
 
 ---
 
@@ -78,7 +93,7 @@
 | `minSdk` / `targetSdk` | 26 (Android 8.0) / 37 | `app/build.gradle.kts` |
 | Java (source/target) | 17 | `app/build.gradle.kts`, `core/build.gradle.kts` |
 | Генератор тем | Node.js + `@material/material-color-utilities` 0.2.7 | `tools/package.json` |
-| iOS-заготовка | Swift Package, iOS 17+, Swift 5.9 | `ios/SputnikMaps/Package.swift` |
+| iOS-заготовка | Swift Package, iOS 17+, Swift 5.9 | `ios/MapsD3/Package.swift` |
 
 Внешних сетевых библиотек, ORM и DI-фреймворков нет: только AndroidX, Compose, Material 3 и JUnit.
 
@@ -90,41 +105,45 @@
 md3_maps/
 ├── app/                                # Android-приложение (Compose UI)
 │   └── src/
-│       ├── main/java/com/sputnik/maps/
+│       ├── main/java/com/mapsd3/
 │       │   ├── MainActivity.kt         # enableEdgeToEdge, ViewModel через фабрику
 │       │   ├── AppViewModel.kt         # настройки, избранное, pending*-переходы, AppTab
 │       │   ├── PreferencesStore.kt     # SharedPreferencesStore, InMemoryPreferencesStore
 │       │   └── ui/
-│       │       ├── SputnikApp.kt       # каркас: ShortNavigationBar / NavigationRail, Crossfade
-│       │       ├── components/         # SputnikComponents.kt, UiHelpers.kt
+│       │       ├── MapsD3App.kt         # каркас: ShortNavigationBar / NavigationRail, Crossfade
+│       │       ├── components/         # MapsD3Components.kt, UiHelpers.kt
 │       │       ├── map/                # CityMap.kt, MetroMap.kt, MapStyle.kt
 │       │       ├── preview/            # PreviewGallery.kt (12 @Preview)
 │       │       ├── screens/            # Map, Navigator, Transport, LiveTransitTab,
 │       │       │                       # Metro, Settings, PlaceSearchSheet
 │       │       └── theme/              # Theme.kt, ThemePresets.kt, ThemePalettes.kt (генерируется)
-│       ├── test/java/com/sputnik/maps/ # AppStateTest.kt (4 теста)
+│       ├── test/java/com/mapsd3/        # AppStateTest.kt (4 теста)
 │       └── main/res/                   # иконка, строки, темы, backup-правила
 ├── core/                               # чистый Kotlin/JVM: данные и доменная логика
 │   └── src/
-│       ├── main/kotlin/com/sputnik/maps/
+│       ├── main/kotlin/com/mapsd3/
 │       │   ├── data/                   # MapData.kt, MetroData.kt, TransitData.kt, LiveTransit.kt
 │       │   └── export/IosDataExporter.kt
-│       └── test/kotlin/com/sputnik/maps/data/  # CoreDataTest.kt (5), LiveTransitTest.kt (6)
+│       └── test/kotlin/com/mapsd3/data/  # CoreDataTest.kt (5), LiveTransitTest.kt (6)
 ├── tools/
 │   ├── generate-themes.mjs             # генератор ThemePalettes.kt и DesignTokens.json
 │   └── package.json                    # @material/material-color-utilities
 ├── ios/                                # iOS-заготовка (SwiftUI, см. ios/README.md)
 │   ├── Resources/                      # DesignTokens.json, metro.json, transit.json, map-data.json
-│   ├── SputnikMaps/                    # Swift Package: SputnikKit, SputnikMapsApp, тесты
+│   ├── MapsD3/                          # Swift Package: MapsD3Kit, MapsD3App, тесты
 │   └── scripts/                        # sync-resources.mjs, check-ios.mjs
 ├── docs/
 │   ├── ARCHITECTURE.md                 # архитектура, live-фид, карта, метро, iOS/KMP
 │   ├── DESIGN_SYSTEM.md                # как применён Material 3 Expressive
 │   ├── TESTING.md                      # тесты, превью, ручной чек-лист
 │   ├── ROADMAP.md                      # сделано и планы
+│   ├── RELEASE.md                      # подпись, сборка и публикация релиза
+│   ├── releases/v1.0.0.md              # release notes первого релиза
 │   ├── ios-port.md                     # заметки о переносе на iOS
 │   ├── design-tokens.json              # генерируется tools/generate-themes.mjs
-│   └── screenshots/                    # скриншоты для README
+│   └── screenshots/                    # 12 скриншотов для README
+├── .github/workflows/android.yml       # CI: тесты, debug APK, проверка release-сборки
+├── keystore.properties                 # локальная подпись (в .gitignore, в репозиторий не входит)
 ├── build.gradle.kts, settings.gradle.kts, gradle.properties
 └── gradle/libs.versions.toml, gradle/wrapper/
 ```
@@ -162,7 +181,19 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 .\gradlew.bat :app:assembleDebug
 ```
 
-Готовый APK: **`app\build\outputs\apk\debug\app-debug.apk`** (applicationId `com.sputnik.maps`).
+Готовый debug-APK: **`app\build\outputs\apk\debug\app-debug.apk`** (applicationId `com.mapsd3`).
+
+### Release-сборка
+
+Для подписи выпуска нужен локальный `keystore.properties` в корне репозитория (он в `.gitignore`; формат и выпуск описаны в [`docs/RELEASE.md`](docs/RELEASE.md)).
+
+```powershell
+.\gradlew.bat :app:assembleRelease :app:bundleRelease
+# app\build\outputs\apk\release\app-release.apk
+# app\build\outputs\bundle\release\app-release.aab
+```
+
+Без `keystore.properties` (например, в CI) release-сборка всё равно проверяется R8, но остаётся неподписанной.
 
 ### Установка на устройство или эмулятор
 
@@ -171,7 +202,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 adb devices
 
 adb install -r app\build\outputs\apk\debug\app-debug.apk
-adb shell am start -n com.sputnik.maps/.MainActivity
+adb shell am start -n com.mapsd3/.MainActivity
 ```
 
 Если `local.properties` уже содержит `sdk.dir`, переменную `ANDROID_HOME` можно не задавать. Файл `local.properties` машинно-зависимый — не переносите его на другую машину.
@@ -190,7 +221,7 @@ adb shell am start -n com.sputnik.maps/.MainActivity
 
 Отчёты: `core\build\reports\tests\test\index.html` и `app\build\reports\tests\testDebugUnitTest\index.html`. Подробная таблица покрытия, ограничения и чек-лист ручной проверки — в [`docs/TESTING.md`](docs/TESTING.md).
 
-**CI:** workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) (GitHub Actions, `ubuntu-latest`, JDK 17) устанавливает Android SDK 37.2 и build-tools 37.0.0, проверяет iOS-ресурсы (`node ios/scripts/check-ios.mjs`), запускает `:core:test :app:testDebugUnitTest :app:assembleDebug` и загружает `app-debug.apk` артефактом `sputnik-maps-debug`.
+**CI:** workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) (GitHub Actions, `ubuntu-latest`, JDK 17) устанавливает Android SDK 37.2 и build-tools 37.0.0, проверяет iOS-ресурсы (`node ios/scripts/check-ios.mjs`), запускает `:core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease` (R8-сборка без подписи в CI) и загружает `app-debug.apk` артефактом `mapsd3-debug`. Подписанные release-ассеты собираются локально и прикрепляются к GitHub Release.
 
 ---
 
@@ -209,7 +240,7 @@ node tools\generate-themes.mjs
 
 Скрипт перезаписывает три файла:
 
-- `app\src\main\java\com\sputnik\maps\ui\theme\ThemePalettes.kt` — 36 схем `ColorScheme`;
+- `app\src\main\java\com\mapsd3\ui\theme\ThemePalettes.kt` — 36 схем `ColorScheme`;
 - `docs\design-tokens.json` — справочник токенов (не редактируйте вручную);
 - `ios\Resources\DesignTokens.json` — те же токены для iOS.
 
@@ -225,19 +256,19 @@ node ios\scripts\sync-resources.mjs
 node ios\scripts\check-ios.mjs
 ```
 
-Задача `:core:exportIosData` (модуль `:core`, класс `com.sputnik.maps.export.IosDataExporterKt`) выгружает в `ios\Resources`:
+Задача `:core:exportIosData` (модуль `:core`, класс `com.mapsd3.export.IosDataExporterKt`) выгружает в `ios\Resources`:
 
 - `metro.json` — 14 линий со станциями, 14 сводок, 14 названий пересадочных узлов;
 - `transit.json` — 28 остановок и 10 маршрутов;
 - `map-data.json` — размеры схемы, 25 дорог, 5 водоёмов, 8 парков, 97 кварталов, 38 мест.
 
-`sync-resources.mjs` копирует `ios\Resources\*.json` внутрь таргета `SputnikKit` (SwiftPM требует ресурсы внутри каталога таргета), `check-ios.mjs` проверяет JSON, копии и соответствие Swift-моделей без Xcode.
+`sync-resources.mjs` копирует `ios\Resources\*.json` внутрь таргета `MapsD3Kit` (SwiftPM требует ресурсы внутри каталога таргета), `check-ios.mjs` проверяет JSON, копии и соответствие Swift-моделей без Xcode.
 
 ---
 
 ## Превью в Android Studio
 
-В `app\src\main\java\com\sputnik\maps\ui\preview\PreviewGallery.kt` — **12 `@Preview`** (412 × 915 dp): карта в светлой и ночной теме, маршрут, транспорт, онлайн-карта в двух темах, метро и выбранная линия, настройки, табло остановки, карточка маршрута, активная навигация. Превью используют `InMemoryPreferencesStore`, а `LocalInspectionMode` отключает искусственную задержку поиска маршрутов и рассчитывает маршрут сразу.
+В `app\src\main\java\com\mapsd3\ui\preview\PreviewGallery.kt` — **12 `@Preview`** (412 × 915 dp): карта в светлой и ночной теме, маршрут, транспорт, онлайн-карта в двух темах, метро и выбранная линия, настройки, табло остановки, карточка маршрута, активная навигация. Превью используют `InMemoryPreferencesStore`, а `LocalInspectionMode` отключает искусственную задержку поиска маршрутов и рассчитывает маршрут сразу.
 
 - В Android Studio: откройте `PreviewGallery.kt` и нажмите **Split / Design** у gutter-иконок `@Preview`.
 - Через CLI `android` из Android SDK Command-line Tools 24.0 (проверено; рендер не требует эмулятора или устройства). Ссылка на модуль `:app` обязательна:
@@ -248,7 +279,7 @@ android preview list --build-working-dir . :app
 
 # рендер одного или нескольких превью в PNG (+ JSON-дерево компонентов)
 android preview render --build-working-dir . -o out\previews :app `
-  --fqn com.sputnik.maps.ui.preview.PreviewGalleryKt.PreviewMapEmerald
+  --fqn com.mapsd3.ui.preview.PreviewGalleryKt.PreviewMapEmerald
 ```
 
 Именно так сгенерированы все 12 изображений в `docs/screenshots/` (PNG 1080 × 2400). Подробнее — в [`docs/TESTING.md`](docs/TESTING.md).
@@ -274,10 +305,10 @@ android preview render --build-working-dir . -o out\previews :app `
 - **Нет реального GPS и геолокации.** Позиция пользователя зашита константами `USER_X = 548f`, `USER_Y = 402f` в `MapScreen.kt`; кнопка «Где я» лишь наводит камеру на эту точку. Разрешения на геолокацию в манифесте не запрашиваются.
 - **Навигация — симуляция.** В `NavigationActiveView` прогресс растёт на `0.005` каждые 140 мс (около 28 с на весь маршрут) и не зависит от скорости, расстояния или GPS; шаги переключаются равномерно по прогрессу.
 - **Нет сетевого API, WebSocket/SSE, push-уведомлений, картографических тайлов и загрузки изображений.** В проекте нет Retrofit/Ktor/OkHttp, Room, DataStore, Hilt/Koin и Navigation Compose; навигация — это состояние `AppViewModel` и `Crossfade` между четырьмя вкладками.
-- **Настройки — в `SharedPreferences`.** Избранное и оформление хранятся в `sputnik_prefs`; экспорта/импорта настроек нет.
+- **Настройки — в `SharedPreferences`.** Избранное и оформление хранятся в `mapsd3_prefs`; экспорта/импорта настроек нет.
 - **iOS — заготовка.** Код в `ios/` (Swift Package, iOS 17+) написан без Xcode и не компилировался; проверен только скриптом `ios/scripts/check-ios.mjs`. Часть экранов там — заглушки.
 - **Тесты только JVM.** Instrumented- и Compose UI-тестов нет; жесты, Canvas-отрисовка и пиксельные размеры проверяются вручную и через `@Preview`.
-- **Релизная сборка.** `isMinifyEnabled = false`, ключи подписи и release-конфигурация не настроены.
+- **Релизная подпись.** Release собирается с `isMinifyEnabled = true`, `isShrinkResources = true` и подписывается ключом `mapsd3` (APK Signature Scheme v2 + v3). Keystore и `keystore.properties` намеренно не коммитятся; без них release-сборка неподписана. Резервная копия ключа — обязательное условие для будущих обновлений приложения в Google Play.
 - **Локализация.** Интерфейс русскоязычный; строки в основном заданы прямо в Composable-функциях, а не в `strings.xml`.
 
 ---
@@ -294,4 +325,5 @@ android preview render --build-working-dir . -o out\previews :app `
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — цвет, типографика, формы, motion, компоненты, доступность.
 - [`docs/TESTING.md`](docs/TESTING.md) — что и как проверяется, превью, ручной чек-лист.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — что сделано и что дальше.
+- [`docs/RELEASE.md`](docs/RELEASE.md) — подпись, сборка APK/AAB, проверка и публикация GitHub Release.
 - [`docs/ios-port.md`](docs/ios-port.md) и [`ios/README.md`](ios/README.md) — iOS-заготовка.

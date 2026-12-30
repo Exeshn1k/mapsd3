@@ -20,6 +20,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SputnikMaps"
+rootProject.name = "MapsD3"
 include(":app")
 include(":core")

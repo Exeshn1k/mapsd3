@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Sputnik" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.MapsD3" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0C1514</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

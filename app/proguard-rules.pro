@@ -1,1 +1,2 @@
-# Sputnik Maps keeps the release build simple; reflection is not used in app code.
+# mapsd3 release rules. The app uses no reflection; Compose, AndroidX and Kotlin
+# ship their own consumer rules. Add project-specific keeps here if needed.

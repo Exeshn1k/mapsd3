@@ -1,5 +1,11 @@
 # Android / Gradle
 .gradle/
+# Release signing secrets (never commit)
+keystore.properties
+*.jks
+*.keystore
+*.p12
+release/
 build/
 **/build/
 local.properties

@@ -83,7 +83,7 @@ for (const theme of themes) {
 }
 
 const kt = `// GENERATED FILE — do not edit by hand. Run \`node tools/generate-themes.mjs\` to regenerate.
-package com.sputnik.maps.ui.theme
+package com.mapsd3.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
@@ -104,7 +104,7 @@ ${fns.join('\n')}
 }
 `;
 
-const ktPath = path.join(root, 'app', 'src', 'main', 'java', 'com', 'sputnik', 'maps', 'ui', 'theme', 'ThemePalettes.kt');
+const ktPath = path.join(root, 'app', 'src', 'main', 'java', 'com', 'mapsd3', 'ui', 'theme', 'ThemePalettes.kt');
 fs.mkdirSync(path.dirname(ktPath), { recursive: true });
 fs.writeFileSync(ktPath, kt);
 

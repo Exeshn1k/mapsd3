@@ -1,4 +1,4 @@
-# Тестирование «Спутника»
+# Тестирование «mapsd3»
 
 ## 1. Подход
 
@@ -44,15 +44,15 @@
 ## 3. Как запускать
 
 ```powershell
-# всё сразу: тесты ядра, тесты приложения и debug-сборка
-.\gradlew.bat :core:test :app:testDebugUnitTest :app:assembleDebug
+# всё сразу: тесты ядра, тесты приложения, debug- и release-сборка
+.\gradlew.bat :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
 
 # только тесты, с перезапуском (игнорируя кэш)
 .\gradlew.bat :core:test :app:testDebugUnitTest --rerun-tasks
 
 # один класс или один тест
-.\gradlew.bat :core:test --tests "com.sputnik.maps.data.LiveTransitTest"
-.\gradlew.bat :app:testDebugUnitTest --tests "com.sputnik.maps.AppStateTest.favoritesToggleAndPersist"
+.\gradlew.bat :core:test --tests "com.mapsd3.data.LiveTransitTest"
+.\gradlew.bat :app:testDebugUnitTest --tests "com.mapsd3.AppStateTest.favoritesToggleAndPersist"
 
 # подробный вывод по каждому тесту
 .\gradlew.bat :core:test :app:testDebugUnitTest --info
@@ -68,12 +68,14 @@
 
 1. ставит Android SDK и компоненты `platform-tools`, `platforms;android-37.2`, `build-tools;37.0.0`;
 2. выполняет `node ios/scripts/check-ios.mjs` — проверка JSON-ресурсов, копий в SwiftPM и соответствия Swift-моделей;
-3. запускает `./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace`;
-4. загружает `app/build/outputs/apk/debug/app-debug.apk` артефактом `sputnik-maps-debug`.
+3. запускает `./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace` (release в CI без `keystore.properties` собирается неподписанным — проверяются R8 и shrinkResources);
+4. загружает `app/build/outputs/apk/debug/app-debug.apk` артефактом `mapsd3-debug`.
+
+Подписанные release-ассеты (`mapsd3-1.0.0.apk`, `.aab`, `mapping`, `SHA256SUMS.txt`) собираются локально по инструкции [`RELEASE.md`](RELEASE.md) и прикрепляются к GitHub Release. Для релиза `1.0.0` дополнительно проверены: `zipalign -c -P 16 4`, `apksigner verify --verbose` (v2 + v3), `aapt2 dump badging` (`com.mapsd3`, `versionCode 1`, `versionName 1.0.0`, label `mapsd3`), `jarsigner -verify` для AAB и совпадение SHA-256 ассетов с `SHA256SUMS.txt`.
 
 ## 5. Превью и скриншоты
 
-`app/src/main/java/com/sputnik/maps/ui/preview/PreviewGallery.kt` содержит **12 `@Preview`** (412 × 915 dp, `showBackground = true`):
+`app/src/main/java/com/mapsd3/ui/preview/PreviewGallery.kt` содержит **12 `@Preview`** (412 × 915 dp, `showBackground = true`):
 
 | Превью | Что показывает |
 | --- | --- |
@@ -91,19 +93,19 @@
 
 - `previewViewModel(...)` создаёт `AppViewModel(InMemoryPreferencesStore())`, поэтому превью не зависят от реальных настроек и не пишут в `SharedPreferences`.
 - `NavigatorScreen` и `MetroScreen` проверяют `LocalInspectionMode.current`: в превью маршруты считаются сразу (без `delay(360)` и `LoadingRoutesCard`), а камера метро сразу наводится на выбранную линию.
-- `MetroMap` в превью получает `previewMetroLineId = "5"` через параметры `SputnikApp`.
+- `MetroMap` в превью получает `previewMetroLineId = "5"` через параметры `MapsD3App`.
 
 Запуск:
 
 - в Android Studio — открыть `PreviewGallery.kt` и включить Split/Design у gutter-иконок `@Preview`;
-- CLI (проверено на Android SDK Command-line Tools 24.0, эмулятор не нужен): `android preview list --build-working-dir . :app`, затем `android preview render --build-working-dir . -o out\previews :app --fqn com.sputnik.maps.ui.preview.PreviewGalleryKt.PreviewMapEmerald` (для каждого нужного `@Preview`; `--fqn` обязателен, ссылка `:app` тоже). Задачи `:app:generateDebugComposePreviewRunfiles` регистрирует AGP 9.5.3. Скриншоты в `docs/screenshots/*.png` для README сгенерированы именно так (PNG 1080 × 2400).
+- CLI (проверено на Android SDK Command-line Tools 24.0, эмулятор не нужен): `android preview list --build-working-dir . :app`, затем `android preview render --build-working-dir . -o out\previews :app --fqn com.mapsd3.ui.preview.PreviewGalleryKt.PreviewMapEmerald` (для каждого нужного `@Preview`; `--fqn` обязателен, ссылка `:app` тоже). Задачи `:app:generateDebugComposePreviewRunfiles` регистрирует AGP 9.5.3. Скриншоты в `docs/screenshots/*.png` для README сгенерированы именно так (PNG 1080 × 2400).
 
 ## 6. Ограничения тестирования
 
 - **Нет instrumented-тестов** (`androidTest`) и нет Compose UI-тестов: в зависимостях отсутствуют `androidx.compose.ui:ui-test-junit4`, `androidx.test.ext:junit`, `espresso`. Причины: офлайн-среда без эмулятора/устройства в контуре разработки и CI; Canvas-жесты и пиксельные размеры сложно стабильно проверять без скриншотных тестов.
 - **Нет скриншотных и golden-тестов.** Расхождения вёрстки, переносов строк, теней и подписей на карте ловятся только вручную и через превью.
 - **Нет замера покрытия** (JaCoCo/Kover) — оценка покрытия только по списку тестов.
-- **iOS-тесты не запускаются на Windows.** В `ios/SputnikMaps/Tests/SputnikKitTests` есть `LiveFeedTests.swift`, `ModelsDecodingTests.swift`, `ThemeTests.swift`, но они требуют Xcode/macOS; в CI проверяется только `node ios/scripts/check-ios.mjs`.
+- **iOS-тесты не запускаются на Windows.** В `ios/MapsD3/Tests/MapsD3KitTests` есть `LiveFeedTests.swift`, `ModelsDecodingTests.swift`, `ThemeTests.swift`, но они требуют Xcode/macOS; в CI проверяется только `node ios/scripts/check-ios.mjs`.
 - **Не проверяются:** реальные жесты на устройстве, поворот экрана, процесс смерти/восстановления (`rememberSaveable`), работа с крупным системным шрифтом, TalkBack, реальный `SharedPreferencesStore` (тесты используют `InMemoryPreferencesStore`), dynamic color на Android 12+, точность отрисовки карты и метро.
 - **Генератор тем** не имеет автотеста: `ThemePalettes.kt` и `DesignTokens.json` проверяются косвенно (тест контраста читает `ThemePalettes`), но совпадение с выводом `tools/generate-themes.mjs` после ручных правок не контролируется.
 

@@ -22,7 +22,7 @@ dependencies {
 tasks.register<JavaExec>("exportIosData") {
     group = "distribution"
     description = "Exports metro, transit and city-map datasets to ios/Resources as JSON."
-    mainClass.set("com.sputnik.maps.export.IosDataExporterKt")
+    mainClass.set("com.mapsd3.export.IosDataExporterKt")
     classpath = sourceSets["main"].runtimeClasspath
     args(rootProject.layout.projectDirectory.dir("ios/Resources").asFile.absolutePath)
 }

@@ -1,8 +1,8 @@
-# Дизайн-система «Спутника»: Material 3 Expressive
+# Дизайн-система «mapsd3»: Material 3 Expressive
 
-Документ фиксирует, как Material 3 Expressive применён в коде. Значения взяты из исходников `app/src/main/java/com/sputnik/maps/ui/...`. Стек: Compose BOM `2026.12.00` (UI `1.13.1`), Material 3 `1.5.0`, `material-icons-extended`.
+Документ фиксирует, как Material 3 Expressive применён в коде. Значения взяты из исходников `app/src/main/java/com/mapsd3/ui/...`. Стек: Compose BOM `2026.12.00` (UI `1.13.1`), Material 3 `1.5.0`, `material-icons-extended`.
 
-Точка сборки — `SputnikTheme` (`ui/theme/Theme.kt`): `MaterialExpressiveTheme(colorScheme, motionScheme = MotionScheme.expressive(), shapes = SputnikShapes, typography = SputnikTypography)`.
+Точка сборки — `MapsD3Theme` (`ui/theme/Theme.kt`): `MaterialExpressiveTheme(colorScheme, motionScheme = MotionScheme.expressive(), shapes = MapsD3Shapes, typography = MapsD3Typography)`.
 
 ---
 
@@ -10,7 +10,7 @@
 
 **6 тем** (`ui/theme/ThemePresets.kt`, `themePresets`): Изумруд (`emerald`, seed `#00796B`), Лаванда (`lavender`, `#6750A4`), Закат (`sunset`, `#C4472D`), Океан (`ocean`, `#0B5CAD`), Мята (`mint`, `#2E8B57`), Ягода (`berry`, `#A6265E`). У каждой темы есть слоган, seed и 4 цвета превью для кружков в `SettingsSheet`.
 
-**Контраст и режим.** `ContrastLevel`: `STANDARD(0)`, `MEDIUM(1)`, `HIGH(2)`; в генераторе им соответствуют уровни API `0.0`, `0.5`, `1.0`. `ThemeMode`: `SYSTEM`, `LIGHT`, `DARK`; в `SputnikApp` режим превращается в `darkTheme` с учётом `isSystemInDarkTheme()`.
+**Контраст и режим.** `ContrastLevel`: `STANDARD(0)`, `MEDIUM(1)`, `HIGH(2)`; в генераторе им соответствуют уровни API `0.0`, `0.5`, `1.0`. `ThemeMode`: `SYSTEM`, `LIGHT`, `DARK`; в `MapsD3App` режим превращается в `darkTheme` с учётом `isSystemInDarkTheme()`.
 
 **36 схем.** `tools/generate-themes.mjs` для каждой темы × контраста × режима создаёт `SchemeTonalSpot(Hct.fromInt(seed), isDark, level)` и выгружает 48 ролей `MaterialDynamicColors` (все `primary/secondary/tertiary` и их `on*`/`*Container`, `background`, `surface`, `surfaceVariant`, `surfaceTint`, `inverse*`, `outline`, `outlineVariant`, `error*`, `scrim`, `surfaceBright/Dim`, `surfaceContainer*`, `*Fixed*`). Результат: 6 × 3 × 2 = **36 `ColorScheme`** в `ThemePalettes.kt` (генерируемый файл), а также `docs/design-tokens.json` и `ios/Resources/DesignTokens.json`. Неизвестный `themeId` → `emerald`.
 
@@ -26,7 +26,7 @@
 
 ## 2. Типографика
 
-`SputnikTypography: Typography = Typography()` — системный шрифт Material 3 (Roboto), кастомных шрифтов нет. Выразительность дают emphasized-стили `MaterialExpressiveTheme`:
+`MapsD3Typography: Typography = Typography()` — системный шрифт Material 3 (Roboto), кастомных шрифтов нет. Выразительность дают emphasized-стили `MaterialExpressiveTheme`:
 
 - `headlineLargeEmphasized` — заголовки экранов в `ScreenHeader`; `headlineMediumEmphasized` — «Оформление»; `headlineSmallEmphasized` — заголовки листов, время в вариантах маршрута, крупные значения в live-карточке;
 - `titleLargeEmphasized` — заголовки карточек (место, машина, линия, станция); `titleMediumEmphasized` — секции, `LabelValue`, кнопки с иконкой; `titleSmallEmphasized` — строки, кнопки, следующий шаг;
@@ -38,7 +38,7 @@
 
 ## 3. Формы
 
-**Шкала** (`Theme.kt`) передана в `MaterialExpressiveTheme(shapes = SputnikShapes)`:
+**Шкала** (`Theme.kt`) передана в `MaterialExpressiveTheme(shapes = MapsD3Shapes)`:
 
 ```kotlin
 extraSmall = 8.dp, small = 12.dp, medium = 20.dp, large = 28.dp, extraLarge = 36.dp
@@ -48,7 +48,7 @@ extraSmall = 8.dp, small = 12.dp, medium = 20.dp, large = 28.dp, extraLarge = 36
 
 **Кастомные радиусы.** Поиск на карте и `OutlinedTextField` — 28 dp; нижние карточки поверх карты и карточки навигации — 32 dp; карточки вариантов и списков — 24/22 dp; вложенные блоки — 20–26 dp; пилюли (`ModeChip`, `InfoPill`, `RatingPill`, `LiveDot`, фильтры, кнопки 50–58 dp) — `RoundedCornerShape(50)`; `RouteBadge` — `size * 0.32f` (44 dp → 14 dp) или круг; круглые кнопки и пины `PLACE/START/END/USER` — `CircleShape`; `STOP` — 12 dp, `VEHICLE` — 14 dp; подписи карты — 8 dp, метро — 6 dp.
 
-**`MaterialShapes`.** `BrandMark` (`SputnikComponents.kt`) применяет `MaterialShapes.Cookie9Sided.toShape()`: фон `primaryContainer`, иконка `Icons.Rounded.Navigation` размером 52 % от `size`, поворот `38f`, цвет `onPrimaryContainer`. Размеры 40 dp (шапка карты), 44 dp (рейл, настройки), 46 dp (блок «О приложении»); при `onClick` оборачивается в `Surface(onClick)` с той же формой.
+**`MaterialShapes`.** `BrandMark` (`MapsD3Components.kt`) применяет `MaterialShapes.Cookie9Sided.toShape()`: фон `primaryContainer`, иконка `Icons.Rounded.Navigation` размером 52 % от `size`, поворот `38f`, цвет `onPrimaryContainer`. Размеры 40 dp (шапка карты), 44 dp (рейл, настройки), 46 dp (блок «О приложении»); при `onClick` оборачивается в `Surface(onClick)` с той же формой.
 
 **Вложенные радиусы.** Крупная карточка 32 dp → внутренний блок 20–22 dp → плитка иконки 14–18 dp → пилюли и круглые бейджи. Примеры: `LiveVehicleCard` (32 → 22 → 14, `RouteBadge` 28, кнопки 24, квадратные иконки 18 при 48 dp), `VehiclePreviewCard` (32 → 18 → 20 → 26), `NavigationActiveView` (верхняя 32 с плиткой 18 и пилюлей 50 %, нижняя 32 с блоком «Затем» 20), `SettingsSheet` (`ThemeHero` 32, карточки тем 24, строки переключателей 24, плитки 15).
 
@@ -60,7 +60,7 @@ extraSmall = 8.dp, small = 12.dp, medium = 20.dp, large = 28.dp, extraLarge = 36
 
 Явные анимации в коде:
 
-- **Вкладки** — `Crossfade(spring(dampingRatio = 1f, stiffness = 380f))` (`SputnikApp.kt`).
+- **Вкладки** — `Crossfade(spring(dampingRatio = 1f, stiffness = 380f))` (`MapsD3App.kt`).
 - **Нижние карточки** — `AnimatedContent`: вход `slideInVertically(spring(0.85f, 380f)) { it / 3 } + fadeIn()`, выход `slideOutVertically(spring(0.85f, 380f)) { it / 4 } + fadeOut()` (`MapScreen`, `MetroScreen`, `LiveTransitTab`).
 - **Камера** — `MapCameraState.focusOn` анимирует `0→1` через `spring(dampingRatio = 0.8f, stiffness = 380f)` и `lerp` для `zoom`/`offset`; `focusBounds` вызывает `focusOn`.
 - **Пины** — размер `animateDpAsState(spring(0.8f, 380f))`, цвета `animateColorAsState(spring(1f, 1600f))` (`MapMarkerView`).
@@ -87,7 +87,7 @@ extraSmall = 8.dp, small = 12.dp, medium = 20.dp, large = 28.dp, extraLarge = 36
 
 **Поля и переключатели.** `OutlinedTextField` с формой 28 dp; поиск на карте — `Surface(onClick)` 56 dp с иконкой `Tune` в круге 40 dp; `Switch` в `SettingsSwitchRow` (иконка в плитке 42 dp, `titleSmallEmphasized` + `bodySmall`).
 
-**Чипы и фирменные элементы** (`SputnikComponents.kt`): `BrandMark`; `ScreenHeader` (`headlineLargeEmphasized` + `bodyMedium` + слот `trailing`); `CategoryChip`, `TransportFilterChip`, `MetroFilterChip` (выбран — `primary`/`onPrimary`, иначе `surfaceContainerHigh`/`onSurface`); `ModeChip` (`secondaryContainer`, полный или компактный); `RouteBadge` (цвет маршрута, `onColor()`); `RatingPill` (`tertiaryContainer`, звезда 14 dp); `InfoPill`; `LiveDot` (точка 7 dp `#2E9B62` + `labelSmall`); `LabelValue`. Вспомогательные `ExpressiveCard` и `SectionHeader` доступны, но в текущих экранах почти не используются.
+**Чипы и фирменные элементы** (`MapsD3Components.kt`): `BrandMark`; `ScreenHeader` (`headlineLargeEmphasized` + `bodyMedium` + слот `trailing`); `CategoryChip`, `TransportFilterChip`, `MetroFilterChip` (выбран — `primary`/`onPrimary`, иначе `surfaceContainerHigh`/`onSurface`); `ModeChip` (`secondaryContainer`, полный или компактный); `RouteBadge` (цвет маршрута, `onColor()`); `RatingPill` (`tertiaryContainer`, звезда 14 dp); `InfoPill`; `LiveDot` (точка 7 dp `#2E9B62` + `labelSmall`); `LabelValue`. Вспомогательные `ExpressiveCard` и `SectionHeader` доступны, но в текущих экранах почти не используются.
 
 **Карточки и загрузка.** Карточки — `Surface` с формой, цветом `surfaceContainer*`, тенью 8–12 dp у плавающих и `tonalElevation = 1.dp`. `NearbyCard` — нижняя карточка карты по умолчанию (5 мест, расстояние, `LiveDot("Пробки 4 балла")`). `ContainedLoadingIndicator` — в `LoadingRoutesCard` на время `delay(360)`; `LinearProgressIndicator` 8 dp — в активной навигации. `ScheduleRow` помечает текущий день недели пилюлей «сегодня».
 
@@ -107,9 +107,9 @@ extraSmall = 8.dp, small = 12.dp, medium = 20.dp, large = 28.dp, extraLarge = 36
 
 - **Контраст:** 36 схем в автотесте (раздел 1); `onColor()` для цветов маршрутов; `textColor` линий метро из данных. Карта, метро, пробки и `LiveDot` — вне автотеста, проверяются визуально.
 - **Цели касания:** `MapRoundButton`/`HeaderRoundButton`/кнопки-палитры — 44 dp, крестики — 38–42 dp (52 dp в `VehiclePreviewCard`), закладки — 42–48 dp, кнопки в карточках — 48–52 dp, «Начать маршрут» — 58 dp. M3-компоненты (`IconButton`, `Button`, `SegmentedButton`, `Switch`, навигация) получают минимальную область касания 48 dp от библиотеки. Кастомные `Surface(onClick)` 38–44 dp меньше 48 dp — это пункт аудита в `ROADMAP.md` (увеличить размер или задать `minimumInteractiveComponentSize()`).
-- **Семантика:** вкладки и метки карты имеют `contentDescription` (название места, «Автобус 144»), круглые кнопки — «Приблизить», «Отдалить», «Где я», «Скрыть пробки», «Оформление и темы», «Вся схема» и т. п., иконки-действия — «Закрыть», «Очистить», «В избранное», «Следить за транспортом»; декоративные иконки — `null`; `BrandMark` — «Спутник». **Ограничение:** станции метро и подписи на `Canvas` не являются семантическими узлами — TalkBack не озвучивает станции на схеме, доступны поиск, карточки и листы; маркеры городской и live-карты — Composable и озвучиваются.
+- **Семантика:** вкладки и метки карты имеют `contentDescription` (название места, «Автобус 144»), круглые кнопки — «Приблизить», «Отдалить», «Где я», «Скрыть пробки», «Оформление и темы», «Вся схема» и т. п., иконки-действия — «Закрыть», «Очистить», «В избранное», «Следить за транспортом»; декоративные иконки — `null`; `BrandMark` — «mapsd3». **Ограничение:** станции метро и подписи на `Canvas` не являются семантическими узлами — TalkBack не озвучивает станции на схеме, доступны поиск, карточки и листы; маркеры городской и live-карты — Composable и озвучиваются.
 - **Русская плюрализация:** `pluralRu(count, one, few, many)` (`UiHelpers.kt`): `mod100 in 11..14 → many`, `mod10 == 1 → one`, `mod10 in 2..4 → few`, иначе `many`. Используется для «машина/машины/машин», «станция/станции/станций», «шаг/шага/шагов», «маршрут/маршрута/маршрутов». Дроби выводятся с запятой (`formatKm`, рейтинг), время — `ЧЧ:ММ` (`LiveTransit.formatClock`).
-- **Edge-to-edge:** `enableEdgeToEdge()` в `MainActivity`; `statusBarsPadding()` на экранах, `navigationBarsPadding()` в листах и нижних карточках, `imePadding()` в листах с поиском. `SputnikTheme` в `SideEffect` переключает светлоту иконок статус-бара и навигационной панели.
+- **Edge-to-edge:** `enableEdgeToEdge()` в `MainActivity`; `statusBarsPadding()` на экранах, `navigationBarsPadding()` в листах и нижних карточках, `imePadding()` в листах с поиском. `MapsD3Theme` в `SideEffect` переключает светлоту иконок статус-бара и навигационной панели.
 - **Масштаб шрифта:** типографика в `sp`, но у поиска (56 dp), кнопок (48–58 dp) и `ShortNavigationBar` фиксированные высоты — при крупном системном шрифте возможны обрезания (пункт ручной проверки в `TESTING.md`).
 - **Локализация:** интерфейс русскоязычный; в `strings.xml` только `app_name`, остальные строки — литералы в Composable-функциях.
 

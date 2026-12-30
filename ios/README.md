@@ -1,6 +1,6 @@
-# Спутник для iOS — заготовка SwiftUI-приложения
+# mapsd3 для iOS — заготовка SwiftUI-приложения
 
-Основа будущей iOS-версии «Спутника»: карты Москвы, навигатор, расписания наземного транспорта, схема метро и темы Material 3 Expressive. Данные и логика реального времени взяты из Android-версии без изменений:
+Основа будущей iOS-версии «mapsd3»: карты Москвы, навигатор, расписания наземного транспорта, схема метро и темы Material 3 Expressive. Данные и логика реального времени взяты из Android-версии без изменений:
 
 - `ios/Resources/DesignTokens.json` — 6 тем × 3 уровня контраста × light/dark, 48 цветовых ролей M3;
 - `ios/Resources/metro.json` — 14 линий, 156 станций (122 уникальных названия), 14 пересадочных узлов;
@@ -20,8 +20,8 @@
 
 ### Вариант A — открыть пакет целиком (быстрее всего)
 
-1. `File → Open…` → выбрать `ios/SputnikMaps/Package.swift`.
-2. Выбрать схему **SputnikMapsApp** и любой симулятор iPhone (iOS 17+).
+1. `File → Open…` → выбрать `ios/MapsD3/Package.swift`.
+2. Выбрать схему **MapsD3App** и любой симулятор iPhone (iOS 17+).
 3. `Run (⌘R)` — запустится `RootView()` с четырьмя вкладками и настройками.
 
 Пакет объявляет `platforms: [.iOS(.v17)]`, поэтому macOS-назначения Xcode не предложит.
@@ -30,16 +30,16 @@
 ### Вариант B — полноценный iOS App проект (рекомендуется для развития)
 
 1. В Xcode: `File → New → Project… → iOS → App`, интерфейс **SwiftUI**, язык **Swift**, минимум **iOS 17**.
-2. `File → Add Package Dependencies… → Add Local…` → указать папку `ios/SputnikMaps` (или перетащить её в проект).
-3. В настройках таргета приложения: `Frameworks, Libraries, and Embedded Content → +` → продукт **SputnikKit**.
+2. `File → Add Package Dependencies… → Add Local…` → указать папку `ios/MapsD3` (или перетащить её в проект).
+3. В настройках таргета приложения: `Frameworks, Libraries, and Embedded Content → +` → продукт **MapsD3Kit**.
 4. Заменить содержимое файла `…App.swift` на:
 
 ```swift
-import SputnikKit
+import MapsD3Kit
 import SwiftUI
 
 @main
-struct SputnikMapsApp: App {
+struct MapsD3App: App {
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -51,7 +51,7 @@ struct SputnikMapsApp: App {
 5. `Run (⌘R)`.
 
 > **Важно:** подключайте именно локальный пакет, а не копируйте `.swift`-файлы в таргет приложения.
-> `SputnikKit` загружает JSON через `Bundle.module`; SwiftPM сам кладёт `Resources` в бандл пакета.
+> `MapsD3Kit` загружает JSON через `Bundle.module`; SwiftPM сам кладёт `Resources` в бандл пакета.
 > Если файлы добавить вручную, `Bundle.module` не сгенерируется и проект не соберётся.
 
 Для реального устройства / App Store позже понадобятся: `Info.plist` с `NSLocationWhenInUseUsageDescription`
@@ -70,27 +70,27 @@ ios/
 │   ├── transit.json
 │   └── map-data.json
 ├── scripts/
-│   ├── sync-resources.mjs             копирует ios/Resources → ресурсы таргета SputnikKit
+│   ├── sync-resources.mjs             копирует ios/Resources → ресурсы таргета MapsD3Kit
 │   └── check-ios.mjs                  проверка JSON, копий, моделей, enum'ов и баланса скобок
-└── SputnikMaps/                       Swift Package (iOS 17+)
-    ├── Package.swift                  продукты: SputnikKit (library), SputnikMapsApp (executable)
+└── MapsD3/                       Swift Package (iOS 17+)
+    ├── Package.swift                  продукты: MapsD3Kit (library), MapsD3App (executable)
     ├── Sources/
-    │   ├── SputnikKit/
+    │   ├── MapsD3Kit/
     │   │   ├── Models.swift           Codable-модели: MetroData, TransitData, MapData, LiveVehicle,
     │   │   │                          StopArrival, ThemeTokens, ThemePreset, ThemeScheme, …
     │   │   ├── LiveFeed.swift         порт LiveTransit.kt: машины на маршрутах и табло остановок
     │   │   ├── Theme.swift            ThemeId/ContrastLevel/ThemeMode, ThemeRole, RGB, Color(hex:),
-    │   │   │                          SputnikColors, ResolvedTheme, ThemeCatalog, SputnikShape, SputnikTypography
+    │   │   │                          MapsD3Colors, ResolvedTheme, ThemeCatalog, MapsD3Shape, MapsD3Typography
     │   │   ├── BundledData.swift      загрузка metro.json / transit.json / map-data.json (AppData)
     │   │   ├── AppState.swift         @MainActor ObservableObject: вкладки, тема, тикер фида, избранное
     │   │   ├── RootView.swift         TabView + SettingsSheet + ThemeHeroCard + ThemePresetCard
     │   │   ├── PlaceholderScreens.swift  MapTabView, RouteTabView, TransitTabView, MetroTabView и компоненты
     │   │   ├── CityMapCanvas.swift    Canvas-карта города + MapPalette (палитра из ролей M3)
     │   │   └── Resources/             КОПИИ четырёх JSON (нужны SwiftPM; синхронизируются скриптом)
-    │   └── SputnikMapsApp/
-    │       └── SputnikMapsApp.swift   @main-приложение для запуска из Package.swift
+    │   └── MapsD3App/
+    │       └── MapsD3App.swift   @main-приложение для запуска из Package.swift
     └── Tests/
-        └── SputnikKitTests/
+        └── MapsD3KitTests/
             ├── LiveFeedTests.swift        константы, формат HH:mm, детерминизм, инварианты табло
             ├── ThemeTests.swift           полнота схем, HEX, шкалы, UserDefaults, тикер
             └── ModelsDecodingTests.swift  декодирование, количество сущностей, ссылочная целостность
@@ -98,14 +98,14 @@ ios/
 
 ### Про ресурсы
 
-SwiftPM разрешает ресурсы только внутри каталога таргета, поэтому в `Sources/SputnikKit/Resources/`
+SwiftPM разрешает ресурсы только внутри каталога таргета, поэтому в `Sources/MapsD3Kit/Resources/`
 лежат копии. Канонические файлы — в `ios/Resources/` (туда пишет `./gradlew :core:exportIosData`).
 
 После обновления данных из Android:
 
 ```bash
 ./gradlew :core:exportIosData          # обновит ios/Resources/*.json
-node ios/scripts/sync-resources.mjs    # скопирует их в таргет SputnikKit
+node ios/scripts/sync-resources.mjs    # скопирует их в таргет MapsD3Kit
 node ios/scripts/check-ios.mjs         # проверит схемы, копии, модели и enum'ы
 ```
 
@@ -117,12 +117,12 @@ node ios/scripts/check-ios.mjs         # проверит схемы, копии
 |---|---|---|
 | Модели данных | `Models.swift` | Все сущности из четырёх JSON: `MetroData` (`MetroLine`, `MetroStation`, `MetroLineSummary`), `TransitData` (`TransitStop`, `TransitRoute`, `TransitMode`), `MapData` (`Place`, `Road`, `WaterBody`, `ParkArea`, `BuildingBlock`, `MapPoint`, `RoadKind`, `BlockKind`, `PlaceCategory`), `LiveVehicle`, `StopArrival`, `ThemeTokens`, `ThemePreset`, `ThemeContrastSchemes`, `ThemeModeSchemes`, `ThemeScheme` (плоский словарь 48 ролей). Плюс удобные расширения: `MetroData.line(id:)`, `summary(forLine:)`, `totalStationCount`, `TransitData.routes(forStop:)`, `availableModes`, `MapData.place(id:)`, `MapData.metersPerUnit = 14.0`. |
 | Живой фид | `LiveFeed.swift` | Порт `LiveTransit.kt`: `halfCycleSeconds = 120.0`, `worldUnitsPerMinute = 15.0`, `maxStopETAMinutes = 30`, две машины на маршрут в противоположных направлениях, позиция на полилинии, следующая остановка/назначение/ETA, скорость с «дрожанием» и заполненность салона; `stopArrivals` (ETA, `clockTime`, две `followingTimes`, сортировка по ETA и номеру маршрута, лимит, fallback при прошедших машинах), `formatClock`, `routePoints`, `vehicle(id:)`, `vehicles(forRoute:)`. Функции чистые: время передаётся через `epochSeconds: TimeInterval` и `minuteOfDay: Int`. |
-| Темы | `Theme.swift` | `ThemeId` (6 тем), `ContrastLevel` (standard/medium/high), `ThemeMode` (system/light/dark), `ThemeRole` (48 ролей), `RGB` (парсинг HEX, смешивание, WCAG-яркость, выбор читаемого текста), `Color(hex:)`, `SputnikColors` (типизированный доступ к ролям), `ResolvedTheme`, `ThemeCatalog` (+ `EnvironmentValues.sputnikTheme`), `SputnikShape` (8/12/20/28/36 pt), `SputnikTypography` (15 стилей Display/Headline/Title/Body/Label + `font` / `emphasizedFont`). |
+| Темы | `Theme.swift` | `ThemeId` (6 тем), `ContrastLevel` (standard/medium/high), `ThemeMode` (system/light/dark), `ThemeRole` (48 ролей), `RGB` (парсинг HEX, смешивание, WCAG-яркость, выбор читаемого текста), `Color(hex:)`, `MapsD3Colors` (типизированный доступ к ролям), `ResolvedTheme`, `ThemeCatalog` (+ `EnvironmentValues.mapsD3Theme`), `MapsD3Shape` (8/12/20/28/36 pt), `MapsD3Typography` (15 стилей Display/Headline/Title/Body/Label + `font` / `emphasizedFont`). |
 | Состояние | `AppState.swift` | `@MainActor ObservableObject`: `selectedTab`, `themeId`, `themeMode`, `contrast`, `dynamicColor`, `isSettingsPresented`, избранное (`favoritePlaces/Stops/Routes`), `now` и `vehicles` с секундным `Timer`-тикером (`startLiveFeed` / `stopLiveFeed` / `tick`), `arrivals(forStop:at:limit:)`, `resolvedTheme(systemIsDark:)`, `resetAppearance()`. Настройки сохраняются в `UserDefaults` под теми же ключами, что в Android (`theme_id`, `theme_mode`, `contrast`, `dynamic_color`, `favorite_places`, `favorite_stops`, `favorite_routes`). |
 | Каркас UI | `RootView.swift` | `TabView` (Карта, Маршрут, Транспорт, Метро) с tint из темы (или системного акцента при `dynamicColor`), `.preferredColorScheme`, проброс темы через environment, лист настроек: 6 тем с превью из реальных ролей, режим, контраст, системный акцент, сброс. |
 | Экраны-заглушки | `PlaceholderScreens.swift`, `CityMapCanvas.swift` | **Карта:** Canvas-схема города (кварталы, парки, реки, дороги с подложкой, пунктир маршрута, машины и маркеры мест; палитра из ролей темы — порт `buildMapStyle`), лента «Сейчас в пути», карточки 38 мест с избранным. **Маршрут:** выбор точки назначения и демо-оценка по прямой (Авто / Транспорт / Пешком). **Транспорт:** фильтр по видам, выбор остановки, онлайн-табло из `LiveFeed` (ETA, время, следующие рейсы), 10 маршрутов с числом машин на линии и расписанием Будни/Сб/Вс. **Метро:** раскрывающиеся карточки 14 линий со станциями, пересадочные узлы, поиск по 156 станциям (название, район, линия). |
-| Демо-приложение | `Sources/SputnikMapsApp/SputnikMapsApp.swift` | `@main` с `RootView()` для запуска из `Package.swift`. |
-| Тесты | `Tests/SputnikKitTests/*` | XCTest-наборы для фида, тем/состояния и декодирования. Не запускались (нужен macOS/Xcode). |
+| Демо-приложение | `Sources/MapsD3App/MapsD3App.swift` | `@main` с `RootView()` для запуска из `Package.swift`. |
+| Тесты | `Tests/MapsD3KitTests/*` | XCTest-наборы для фида, тем/состояния и декодирования. Не запускались (нужен macOS/Xcode). |
 | Скрипты | `scripts/sync-resources.mjs`, `scripts/check-ios.mjs` | Синхронизация ресурсов и статическая проверка без Xcode. |
 
 ### Проверки, выполненные на Windows
@@ -136,7 +136,7 @@ node ios/scripts/check-ios.mjs
 1. **JSON-схемы:** типы и наличие всех полей, количества (14 линий / 156 станций / 28 остановок / 10 маршрутов /
    25 дорог / 5 водоёмов / 8 парков / 97 кварталов / 38 мест / 6 тем × 3 × 2 × 48 ролей), HEX-формат,
    ссылочную целостность (остановки маршрутов, линии станций, совпадение summaries с линиями), диапазоны координат.
-2. **Копии ресурсов** в `Sources/SputnikKit/Resources` байт-в-байт равны `ios/Resources`.
+2. **Копии ресурсов** в `Sources/MapsD3Kit/Resources` байт-в-байт равны `ios/Resources`.
 3. **Соответствие Swift ↔ JSON:** имена сохранённых свойств всех `Codable`-структур равны ключам JSON;
    `ThemeRole` (case'ы и порядок) = `tokens.roles`; `ThemeId`, `TransitMode`, `PlaceCategory`, `RoadKind`,
    `BlockKind` — raw values из данных; ключи `ContrastLevel`.
@@ -184,8 +184,8 @@ node ios/scripts/check-ios.mjs
 
 ### Инженерия
 
-- CI на macOS: `xcodebuild test -scheme SputnikKit -destination 'platform=iOS Simulator,name=iPhone 15'`
-  (имя схемы и доступный симулятор зависят от версии Xcode; у пакета может называться `SputnikKit-Package`).
+- CI на macOS: `xcodebuild test -scheme MapsD3Kit -destination 'platform=iOS Simulator,name=iPhone 15'`
+  (имя схемы и доступный симулятор зависят от версии Xcode; у пакета может называться `MapsD3Kit-Package`).
 - Переход на Observation (`@Observable`) и Swift 6 language mode.
 - Snapshot-тесты карты и экранов, UI-тесты переключения тем.
 - Синхронизация версий данных: сейчас копии JSON в таргете нужно обновлять вручную скриптом
@@ -197,7 +197,7 @@ node ios/scripts/check-ios.mjs
 
 | Android | Swift / iOS | Статус |
 |---|---|---|
-| `MainActivity.kt`, `ui/SputnikApp.kt` (`ShortNavigationBar` / `NavigationRail`, `Crossfade`) | `RootView.swift` (`TabView`) | Каркас готов; кастомный M3-бар и rail для iPad — нет |
+| `MainActivity.kt`, `ui/MapsD3App.kt` (`ShortNavigationBar` / `NavigationRail`, `Crossfade`) | `RootView.swift` (`TabView`) | Каркас готов; кастомный M3-бар и rail для iPad — нет |
 | `AppViewModel.kt`, `PreferencesStore` | `AppState.swift` (`ObservableObject`, `UserDefaults`) | Готово (те же ключи настроек) |
 | `ui/theme/Theme.kt`, `ThemePresets.kt`, `ThemePalettes.kt` | `Theme.swift` + `DesignTokens.json` | Готово |
 | `data/LiveTransit.kt` | `LiveFeed.swift` | Порт готов (не компилировался) |
@@ -210,7 +210,7 @@ node ios/scripts/check-ios.mjs
 | `ui/screens/NavigatorScreen.kt` | `RouteTabView` | Заглушка: выбор назначения, оценка по прямой, пунктир на карте |
 | `ui/screens/SettingsSheet.kt` | `SettingsSheet` в `RootView.swift` | Темы, режим, контраст, системный акцент, сброс; стили карты и слои — нет |
 | `ui/screens/PlaceSearchSheet.kt` | — | Не перенесено |
-| `ui/components/SputnikComponents.kt`, `UiHelpers.kt` | `ScreenHeader`, `SputnikCard`, `SectionTitle`, `FilterChip`, `FavoriteButton`, `LineBadge`, `InfoPill` | Частично |
+| `ui/components/MapsD3Components.kt`, `UiHelpers.kt` | `ScreenHeader`, `mapsd3Card`, `SectionTitle`, `FilterChip`, `FavoriteButton`, `LineBadge`, `InfoPill` | Частично |
 | `ui/preview/PreviewGallery.kt` | — | Не перенесено |
 
 ---
@@ -224,7 +224,7 @@ node ios/scripts/check-ios.mjs
   (и быстр на 100+ примитивах), но для жестов, аннотаций и подложек стоит смотреть на `MapKit` (`Map` + `Annotation` в iOS 17)
   или на `UIViewRepresentable` с `MKMapView`. Схему метро удобно оставить на `Canvas` с собственными жестами
   (`MagnifyGesture`, `DragGesture`) и `ScrollView`-зумом.
-- **M3-токены из JSON.** Не хардкодьте цвета в экранах: `@Environment(\.sputnikTheme) private var theme` →
+- **M3-токены из JSON.** Не хардкодьте цвета в экранах: `@Environment(\.mapsD3Theme) private var theme` →
   `theme.colors.primary`, `theme.colors.surfaceContainerHighest` и т. д. Типизированный `ThemeRole` не даст опечататься,
   а `CityMapCanvas` уже показывает, как выводить целую палитру карты из ролей темы (`RGB.mixed`).
 - **M3 Expressive motion.** В Android подключён `MotionScheme.expressive()`. В SwiftUI его аналоги:
@@ -232,9 +232,9 @@ node ios/scripts/check-ios.mjs
   `withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { … }` (раскрытие линий метро уже так сделано),
   `.snappy(duration: 0.35, extraBounce: 0.1)` для нажатий, `.smooth(duration: 0.3)` для смены состояния;
   для смены вкладок — `.transition(.opacity.combined(with: .scale(scale: 0.98)))` + `.animation(.spring(response: 0.4, dampingFraction: 0.85), value: state.selectedTab)`.
-- **Формы.** Держитесь шкалы `SputnikShape` (8 / 12 / 20 / 28 / 36, `.continuous`): карточки — `large` (28),
+- **Формы.** Держитесь шкалы `MapsD3Shape` (8 / 12 / 20 / 28 / 36, `.continuous`): карточки — `large` (28),
   поля и чипы-контейнеры — `medium` (20), мелкие плашки — `small` (12), bottom sheet — `extraLarge` (36) сверху.
-- **Типографика.** `SputnikTypography.titleLarge.emphasizedFont` и т. п. — прямое соответствие `titleLargeEmphasized`
+- **Типографика.** `MapsD3Typography.titleLarge.emphasizedFont` и т. п. — прямое соответствие `titleLargeEmphasized`
   из Android. Для доступности добавьте `@ScaledMetric` или свои `Font`-стили с `relativeTo:`.
 - **Живой фид.** `AppState` тикает раз в секунду через `Timer` и обновляет `vehicles`/`now`. Если экран нужен без
   участия `AppState`, используйте `TimelineView(.periodic(from: .now, by: 1))` и вызывайте `LiveFeed` с `context.date`.
@@ -248,13 +248,13 @@ node ios/scripts/check-ios.mjs
 
 ## 7. Что проверить при первом открытии в Xcode
 
-1. **Сборка `SputnikKit` и `SputnikMapsApp`.** Если Xcode 15 ругается на `@MainActor` у View или на захват
+1. **Сборка `MapsD3Kit` и `MapsD3App`.** Если Xcode 15 ругается на `@MainActor` у View или на захват
    `renderer` в `Canvas` — замените `@MainActor` у конкретной View на `@MainActor @preconcurrency` либо уберите
    аннотацию (в Xcode 16+ `View.body` уже main-actor). Логика от этого не меняется.
 2. **Загрузка ресурсов (`BundledData.swift`, `Theme.swift`).** Проверьте, что `ThemeCatalog.bundled` и
    `AppData.bundled` находят файлы: в таргете должно быть правило `resources: [.copy("Resources")]`, а в
-   `Sources/SputnikKit/Resources/` — четыре JSON (запустите `sync-resources.mjs`).
-3. **Тесты.** `⌘U` для схемы `SputnikKit` / `SputnikKit-Package` (или `xcodebuild test`). Ожидаемые числа: 20 машин, 14 линий,
+   `Sources/MapsD3Kit/Resources/` — четыре JSON (запустите `sync-resources.mjs`).
+3. **Тесты.** `⌘U` для схемы `MapsD3Kit` / `MapsD3Kit-Package` (или `xcodebuild test`). Ожидаемые числа: 20 машин, 14 линий,
    156 станций, 28 остановок, 10 маршрутов, 38 мест, 6×3×2 полных схем по 48 ролей.
 4. **Визуальный проход.** Светлая/тёмная тема, все 6 тем на вкладке «Карта» (палитра карты должна меняться),
    лист настроек, переключение вкладок, табло на вкладке «Транспорт» (время должно идти раз в секунду).

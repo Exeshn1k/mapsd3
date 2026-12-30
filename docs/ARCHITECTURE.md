@@ -1,4 +1,4 @@
-# Архитектура «Спутника»
+# Архитектура «mapsd3»
 
 Документ описывает фактическое устройство проекта: модули, слои, состояние, алгоритмы live-фида, отрисовку карты и метро, темы и путь переноса на iOS/KMP. Все имена файлов и функций соответствуют коду в репозитории.
 
@@ -9,7 +9,7 @@
 - **Offline-first.** Приложение не делает сетевых запросов: все данные лежат в `:core` как неизменяемые списки, а «реальное время» вычисляется детерминированно из секунды эпохи.
 - **Чистое ядро.** Модуль `:core` — обычный Kotlin/JVM без Android-зависимостей. Его можно запускать в JVM-тестах, экспортировать в JSON и повторить на Swift.
 - **Один источник истины для состояния.** Настройки, избранное и кросс-экранные переходы живут в `AppViewModel`; экраны хранят только локальное UI-состояние (`rememberSaveable`).
-- **Один Activity, навигация состоянием.** `MainActivity` выставляет `SputnikApp`, а переключение вкладок — это `Crossfade` по `vm.selectedTab`. Navigation Compose, фрагментов и DI-фреймворков нет.
+- **Один Activity, навигация состоянием.** `MainActivity` выставляет `MapsD3App`, а переключение вкладок — это `Crossfade` по `vm.selectedTab`. Navigation Compose, фрагментов и DI-фреймворков нет.
 - **Кастомизированный Material 3 Expressive.** Тема, движение, формы и типографика задаются в `ui/theme/Theme.kt`; карта и метро рисуются на `Canvas` и используют цвета, производные от `ColorScheme`.
 
 ---
@@ -18,7 +18,7 @@
 
 ```text
 :app (Android, Compose)
- ├─ MainActivity, SputnikApp          — точка входа и каркас
+ ├─ MainActivity, MapsD3App          — точка входа и каркас
  ├─ AppViewModel, PreferencesStore    — состояние и персистентность
  ├─ ui/theme                           — темы, палитры, формы, motion
  ├─ ui/screens + ui/components        — экраны и переиспользуемые элементы
@@ -34,7 +34,7 @@
  └─ export/IosDataExporter             — JSON для iOS
 
 tools/generate-themes.mjs (Node)  →  ThemePalettes.kt, docs/design-tokens.json, ios/Resources/DesignTokens.json
-ios/SputnikMaps (Swift Package)   ←  ios/Resources/*.json (экспорт из :core) + DesignTokens.json
+ios/MapsD3 (Swift Package)   ←  ios/Resources/*.json (экспорт из :core) + DesignTokens.json
 ```
 
 | Модуль / каталог | Тип | Зависимости | Назначение |
@@ -54,11 +54,11 @@ ios/SputnikMaps (Swift Package)   ←  ios/Resources/*.json (экспорт из
 
 | Пакет | Файлы | Ответственность |
 | --- | --- | --- |
-| корень | `MainActivity.kt`, `SputnikApp.kt`, `AppViewModel.kt`, `PreferencesStore.kt` | Вход, каркас, состояние, персистентность |
-| `ui/theme` | `Theme.kt`, `ThemePresets.kt`, `ThemePalettes.kt` | `SputnikTheme`, 6 пресетов, 36 сгенерированных схем |
+| корень | `MainActivity.kt`, `MapsD3App.kt`, `AppViewModel.kt`, `PreferencesStore.kt` | Вход, каркас, состояние, персистентность |
+| `ui/theme` | `Theme.kt`, `ThemePresets.kt`, `ThemePalettes.kt` | `MapsD3Theme`, 6 пресетов, 36 сгенерированных схем |
 | `ui/map` | `CityMap.kt`, `MapStyle.kt`, `MetroMap.kt` | Камера, Canvas-карта города, 4 стиля, Canvas-схема метро |
 | `ui/screens` | `MapScreen.kt`, `NavigatorScreen.kt`, `TransportScreen.kt`, `LiveTransitTab.kt`, `MetroScreen.kt`, `SettingsSheet.kt`, `PlaceSearchSheet.kt` | Четыре вкладки и листы |
-| `ui/components` | `SputnikComponents.kt`, `UiHelpers.kt` | `BrandMark`, `ScreenHeader`, `RouteBadge`, `ModeChip`, `LiveDot`, `InfoPill`, `RatingPill`, `ExpressiveCard`, `LabelValue`, `SectionHeader`; иконки, `pluralRu`, `onColor()` |
+| `ui/components` | `MapsD3Components.kt`, `UiHelpers.kt` | `BrandMark`, `ScreenHeader`, `RouteBadge`, `ModeChip`, `LiveDot`, `InfoPill`, `RatingPill`, `ExpressiveCard`, `LabelValue`, `SectionHeader`; иконки, `pluralRu`, `onColor()` |
 | `ui/preview` | `PreviewGallery.kt` | 12 `@Preview` для Android Studio / CLI |
 
 ---
@@ -81,18 +81,18 @@ flowchart LR
     subgraph APP[":app — Android UI"]
         VM["AppViewModel<br/>настройки, избранное, pending*"]
         PS["PreferencesStore<br/>SharedPreferences / InMemory"]
-        APPUI["SputnikApp<br/>ShortNavigationBar / NavigationRail"]
+        APPUI["MapsD3App<br/>ShortNavigationBar / NavigationRail"]
         MAP["MapScreen"]
         NAV["NavigatorScreen<br/>NavigationActiveView"]
         TRS["TransportScreen<br/>StopBoardSheet, RouteDetailSheet"]
         LIVE["LiveTransitTab"]
         MTR["MetroScreen + MetroMap"]
         SET["SettingsSheet<br/>PlaceSearchSheet"]
-        TH["SputnikTheme<br/>ThemePalettes"]
+        TH["MapsD3Theme<br/>ThemePalettes"]
     end
 
     SP["System clock<br/>epochSeconds / minuteOfDay"]
-    RES["SharedPreferences<br/>sputnik_prefs"]
+    RES["SharedPreferences<br/>mapsd3_prefs"]
     JSON["ios/Resources/*.json"]
     GEN["tools/generate-themes.mjs"]
 
@@ -121,11 +121,11 @@ flowchart LR
 
 Ключевые потоки:
 
-- **Настройки.** `SettingsSheet` вызывает методы `AppViewModel` (`updateTheme`, `updateThemeMode`, `updateContrast`, `updateDynamicColor`, `updateMapStyle`, `updateTraffic`, `updateStops`, `resetAppearance`). ViewModel обновляет `mutableStateOf`-поле и сразу пишет в `PreferencesStore`. `SputnikTheme` читает `themeId`, `darkTheme`, `contrast`, `dynamicColor`.
+- **Настройки.** `SettingsSheet` вызывает методы `AppViewModel` (`updateTheme`, `updateThemeMode`, `updateContrast`, `updateDynamicColor`, `updateMapStyle`, `updateTraffic`, `updateStops`, `resetAppearance`). ViewModel обновляет `mutableStateOf`-поле и сразу пишет в `PreferencesStore`. `MapsD3Theme` читает `themeId`, `darkTheme`, `contrast`, `dynamicColor`.
 - **Избранное.** `toggleFavoritePlace / Stop / Route` обновляют `Set<String>` в ViewModel и `SharedPreferences`; списки и карточки перечитывают набор при перерисовке.
 - **Живое время.** Экраны (`MapScreen`, `LiveTransitTab`, `StopBoardSheet`, `RouteDetailSheet`, `TransportScreen` в списках) запускают цикл `delay(1000)` и обновляют `nowSeconds`; из него заново вычисляются `LiveTransit.vehiclesAt(...)`, `stopArrivals(...)` или `vehiclesForRoute(...)`. В `TransportScreen` списки обновляются раз в 5 секунд, пока открыта не вкладка «Онлайн».
 - **Кросс-экранные переходы.** Экран-источник вызывает метод `vm.openRouteTo / requestMapFocus / openTransitStop / openLiveVehicle / openLiveRoute`, который выставляет `pending*` и переключает `selectedTab`. Экран-приёмник в `LaunchedEffect(pending...)` забирает запрос и вызывает `consume*`.
-- **Темы и данные для iOS.** `tools/generate-themes.mjs` пишет `ThemePalettes.kt`, `docs/design-tokens.json`, `ios/Resources/DesignTokens.json`; `:core:exportIosData` пишет остальные JSON в `ios/Resources`; `ios/scripts/sync-resources.mjs` копирует их в таргет `SputnikKit`.
+- **Темы и данные для iOS.** `tools/generate-themes.mjs` пишет `ThemePalettes.kt`, `docs/design-tokens.json`, `ios/Resources/DesignTokens.json`; `:core:exportIosData` пишет остальные JSON в `ios/Resources`; `ios/scripts/sync-resources.mjs` копирует их в таргет `MapsD3Kit`.
 
 ---
 
@@ -133,11 +133,11 @@ flowchart LR
 
 ### 4.1. Точка входа
 
-`MainActivity` (`app/src/main/java/com/sputnik/maps/MainActivity.kt`):
+`MainActivity` (`app/src/main/java/com/mapsd3/MainActivity.kt`):
 
 1. `enableEdgeToEdge()` — контент рисуется под системными панелями;
 2. `viewModelFactory { initializer { AppViewModel(SharedPreferencesStore(applicationContext)) } }`;
-3. `setContent { SputnikApp(vm = vm) }`.
+3. `setContent { MapsD3App(vm = vm) }`.
 
 В манифесте `configChanges` включает `orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|fontScale|smallestScreenSize`, `windowSoftInputMode="adjustResize"`. Разрешений (в том числе геолокации) нет.
 
@@ -145,7 +145,7 @@ flowchart LR
 
 `AppViewModel(private val store: PreferencesStore) : ViewModel()` — единственный источник истины для пользовательских настроек и переходов.
 
-| Поле | Тип | По умолчанию | Ключ в `sputnik_prefs` |
+| Поле | Тип | По умолчанию | Ключ в `mapsd3_prefs` |
 | --- | --- | --- | --- |
 | `themeId` | `String` | `"emerald"` | `theme_id` |
 | `themeMode` | `ThemeMode` (`SYSTEM`, `LIGHT`, `DARK`) | `SYSTEM` | `theme_mode` (имя enum) |
@@ -164,17 +164,17 @@ UI-состояние без персистентности: `selectedTab: AppTa
 
 `PreferencesStore` (`PreferencesStore.kt`) — маленький интерфейс из 8 методов (`getString/putString`, `getBoolean/putBoolean`, `getInt/putInt`, `getStringSet/putStringSet`). Реализации:
 
-- `SharedPreferencesStore(context)` — файл `sputnik_prefs`, запись через `apply()`;
+- `SharedPreferencesStore(context)` — файл `mapsd3_prefs`, запись через `apply()`;
 - `InMemoryPreferencesStore()` — для `@Preview` и JVM-тестов.
 
 ### 4.3. Вкладки и каркас
 
 `AppTab` (`AppViewModel.kt`): `MAP` («Карта»), `ROUTE` («Маршрут»), `TRANSIT` («Транспорт»), `METRO` («Метро»). У каждой вкладки есть пара иконок: `Icons.Rounded.*` для выбранной и `Icons.Outlined.*` для невыбранной.
 
-`SputnikApp` (`ui/SputnikApp.kt`):
+`MapsD3App` (`ui/MapsD3App.kt`):
 
 - вычисляет `darkTheme` из `themeMode` и `isSystemInDarkTheme()`;
-- оборачивает всё в `SputnikTheme(...)`;
+- оборачивает всё в `MapsD3Theme(...)`;
 - в `BoxWithConstraints` проверяет `maxWidth >= 720.dp`:
   - **широкий экран** — `Row` с `NavigationRail` (шапка — `BrandMark(44.dp, onClick = { vm.settingsOpen = true })`) и контентом справа;
   - **телефон** — `Column` с контентом и `ShortNavigationBar` снизу;
@@ -216,7 +216,7 @@ UI-состояние без персистентности: `selectedTab: AppTa
 
 ## 5. Live-фид
 
-Файл: `core/src/main/kotlin/com/sputnik/maps/data/LiveTransit.kt`.
+Файл: `core/src/main/kotlin/com/mapsd3/data/LiveTransit.kt`.
 
 ### 5.1. Модели
 
@@ -507,7 +507,7 @@ screenToWorld(px, py) = ((px - vp.width/2 - offset.x) / s + 500,
 - **Контраст**: `ContrastLevel.STANDARD(0)`, `MEDIUM(1)`, `HIGH(2)`; в генераторе им соответствуют уровни API `0.0`, `0.5`, `1.0`.
 - **Генератор** (`tools/generate-themes.mjs`): для каждой темы, уровня контраста и режима (`isDark`) создаёт `SchemeTonalSpot(Hct.fromInt(seed), isDark, level)` и достаёт через `MaterialDynamicColors` 48 ролей: `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `inversePrimary`, `secondary*`, `tertiary*`, `background`, `onBackground`, `surface`, `onSurface`, `surfaceVariant`, `onSurfaceVariant`, `surfaceTint`, `inverseSurface`, `inverseOnSurface`, `error*`, `outline`, `outlineVariant`, `scrim`, `surfaceBright`, `surfaceContainer*`, `surfaceDim`, `*Fixed*`. Итого 6 × 3 × 2 = **36** схем, 36 функций `xxxLightN()` / `xxxDarkN()` в `ThemePalettes.kt`.
 - **Выбор схемы** (`Theme.kt`): если `dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S` (Android 12+), берутся `dynamicLightColorScheme(context)` / `dynamicDarkColorScheme(context)`; иначе `ThemePalettes.scheme(themeId, darkTheme, contrast.value)` (неизвестный id → `emerald`). Результат кэшируется через `remember(themeId, darkTheme, contrast, dynamicColor)`.
-- **MaterialExpressiveTheme**: `colorScheme`, `motionScheme = MotionScheme.expressive()`, `shapes = SputnikShapes`, `typography = SputnikTypography` (`Typography()` по умолчанию).
+- **MaterialExpressiveTheme**: `colorScheme`, `motionScheme = MotionScheme.expressive()`, `shapes = MapsD3Shapes`, `typography = MapsD3Typography` (`Typography()` по умолчанию).
 - **Системные панели**: `SideEffect` выставляет `isAppearanceLightStatusBars` и `isAppearanceLightNavigationBars = !darkTheme` (кроме режима редактирования превью).
 - **Иконки статус-бара/навигации** и edge-to-edge: `enableEdgeToEdge()` в `MainActivity`; экраны добавляют `statusBarsPadding()`, `navigationBarsPadding()`, листы — `imePadding()`/`navigationBarsPadding()`.
 
@@ -517,8 +517,8 @@ screenToWorld(px, py) = ((px - vp.width/2 - offset.x) / s + 500,
 
 ### Что уже сделано для iOS
 
-- **Данные.** `:core:exportIosData` → `ios/Resources/metro.json`, `transit.json`, `map-data.json`; `tools/generate-themes.mjs` → `ios/Resources/DesignTokens.json`. Копии внутри `ios/SputnikMaps/Sources/SputnikKit/Resources` синхронизируются `node ios/scripts/sync-resources.mjs`.
-- **Логика live-фида.** `ios/SputnikMaps/Sources/SputnikKit/LiveFeed.swift` — порт `LiveTransit.kt` с теми же константами и формулами; `LiveFeedTests.swift` проверяет его на тех же сценариях.
+- **Данные.** `:core:exportIosData` → `ios/Resources/metro.json`, `transit.json`, `map-data.json`; `tools/generate-themes.mjs` → `ios/Resources/DesignTokens.json`. Копии внутри `ios/MapsD3/Sources/MapsD3Kit/Resources` синхронизируются `node ios/scripts/sync-resources.mjs`.
+- **Логика live-фида.** `ios/MapsD3/Sources/MapsD3Kit/LiveFeed.swift` — порт `LiveTransit.kt` с теми же константами и формулами; `LiveFeedTests.swift` проверяет его на тех же сценариях.
 - **Состояние и темы.** `AppState.swift` (аналог `AppViewModel` на `UserDefaults`), `Theme.swift` (чтение `DesignTokens.json`).
 - **UI-каркас.** `RootView.swift` с `TabView` на 4 вкладки, `CityMapCanvas.swift`, лист настроек, табло остановок, список линий; часть экранов — заглушки (`PlaceholderScreens.swift`).
 - **Проверка без Xcode.** `node ios/scripts/check-ios.mjs` проверяет схемы JSON, идентичность копий ресурсов, соответствие `Codable`-моделей и enum'ов, баланс скобок. Пакет **не компилировался в Xcode** (работа велась на Windows).
@@ -542,9 +542,9 @@ screenToWorld(px, py) = ((px - vp.width/2 - offset.x) / s + 500,
 
 ### Рекомендуемое развитие KMP
 
-1. Вынести `core/src/main/kotlin/com/sputnik/maps/data` в KMP-модуль `shared` (`commonMain`), оставив `IosDataExporter` в `jvmMain`.
+1. Вынести `core/src/main/kotlin/com/mapsd3/data` в KMP-модуль `shared` (`commonMain`), оставив `IosDataExporter` в `jvmMain`.
 2. Добавить в `commonMain` интерфейсы `LiveTransitRepository`, `RoutesRepository`, `TransitRepository` и оставить текущие `object`'ы как офлайн-реализации.
-3. На Android подключить `shared` из `:app`, на iOS — из `SputnikKit` (KMP-фреймворк), постепенно заменяя Swift-порт `LiveFeed.swift` общим кодом.
+3. На Android подключить `shared` из `:app`, на iOS — из `MapsD3Kit` (KMP-фреймворк), постепенно заменяя Swift-порт `LiveFeed.swift` общим кодом.
 4. Синхронизацию ресурсов (`sync-resources.mjs`) заменить на генерацию из общего модуля или оставить как есть до перехода на KMP.
 
 ---

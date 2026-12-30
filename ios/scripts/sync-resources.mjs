@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Синхронизирует канонические ios/Resources/*.json с ресурсами таргета SputnikKit.
+// Синхронизирует канонические ios/Resources/*.json с ресурсами таргета MapsD3Kit.
 // SwiftPM разрешает ресурсы только внутри каталога таргета, поэтому файлы копируются в
-// ios/SputnikMaps/Sources/SputnikKit/Resources. Запуск: node ios/scripts/sync-resources.mjs
+// ios/MapsD3/Sources/MapsD3Kit/Resources. Запуск: node ios/scripts/sync-resources.mjs
 
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const iosDir = resolve(here, "..");
 const sourceDir = join(iosDir, "Resources");
-const targetDir = join(iosDir, "SputnikMaps", "Sources", "SputnikKit", "Resources");
+const targetDir = join(iosDir, "MapsD3", "Sources", "MapsD3Kit", "Resources");
 const files = ["DesignTokens.json", "metro.json", "transit.json", "map-data.json"];
 
 mkdirSync(targetDir, { recursive: true });

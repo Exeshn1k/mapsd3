@@ -1,10 +1,10 @@
-# Перенос «Спутника» на iOS
+# Перенос «mapsd3» на iOS
 
 ## Заготовка iOS-приложения (`ios/`)
 
-В `ios/` лежит некопиляемая на Windows основа SwiftUI-приложения (Swift Package `ios/SputnikMaps`, iOS 17+):
-библиотека `SputnikKit` (модели данных, порт `LiveTransit.kt` → `LiveFeed.swift`, темы из `DesignTokens.json`,
-`AppState`, каркас `RootView` и экраны-заглушки) и демо-таргет `SputnikMapsApp`.
+В `ios/` лежит некопиляемая на Windows основа SwiftUI-приложения (Swift Package `ios/MapsD3`, iOS 17+):
+библиотека `MapsD3Kit` (модели данных, порт `LiveTransit.kt` → `LiveFeed.swift`, темы из `DesignTokens.json`,
+`AppState`, каркас `RootView` и экраны-заглушки) и демо-таргет `MapsD3App`.
 
 - **Подробности, быстрый старт в Xcode, таблица соответствия Android ↔ SwiftUI и планы** — в [`ios/README.md`](../ios/README.md).
 - **Данные** — в `ios/Resources/*.json` (экспорт `./gradlew :core:exportIosData`); копии для SwiftPM синхронизируются

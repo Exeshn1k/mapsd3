@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Проверка iOS-заготовки без Xcode и Swift-компилятора:
 //   1) схемы JSON в ios/Resources (типы, количество, ссылочная целостность, диапазоны);
-//   2) копии ресурсов внутри SputnikKit байт-в-байт совпадают с ios/Resources;
+//   2) копии ресурсов внутри MapsD3Kit байт-в-байт совпадают с ios/Resources;
 //   3) enum'ы и сохранённые свойства Codable-моделей в Swift совпадают с JSON;
 //   4) баланс скобок, наличие import и отсутствие табов в Swift-файлах.
 // Запуск: node ios/scripts/check-ios.mjs
@@ -12,9 +12,9 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const iosDir = resolve(here, "..");
-const pkgDir = join(iosDir, "SputnikMaps");
+const pkgDir = join(iosDir, "MapsD3");
 const resDir = join(iosDir, "Resources");
-const kitDir = join(pkgDir, "Sources", "SputnikKit");
+const kitDir = join(pkgDir, "Sources", "MapsD3Kit");
 
 let failures = 0;
 function check(condition, message) {
@@ -171,10 +171,10 @@ section("DesignTokens.json");
 }
 
 // ---------------------------------------------------------------------------
-// 2. Копии ресурсов внутри SputnikKit
+// 2. Копии ресурсов внутри MapsD3Kit
 // ---------------------------------------------------------------------------
 
-section("Ресурсы таргета SputnikKit");
+section("Ресурсы таргета MapsD3Kit");
 for (const file of ["DesignTokens.json", "metro.json", "transit.json", "map-data.json"]) {
   const canonical = join(resDir, file);
   const copy = join(kitDir, "Resources", file);
@@ -235,7 +235,7 @@ function swiftFiles(dir) {
   return result;
 }
 
-const files = swiftFiles(join(iosDir, "SputnikMaps"));
+const files = swiftFiles(join(iosDir, "MapsD3"));
 const sources = new Map();
 for (const file of files) {
   const raw = readFileSync(file, "utf8");
@@ -282,8 +282,8 @@ function sourceByName(suffix) {
   return null;
 }
 
-const models = sourceByName("Sources/SputnikKit/Models.swift");
-const theme = sourceByName("Sources/SputnikKit/Theme.swift");
+const models = sourceByName("Sources/MapsD3Kit/Models.swift");
+const theme = sourceByName("Sources/MapsD3Kit/Theme.swift");
 check(Boolean(models), "не найден Models.swift");
 check(Boolean(theme), "не найден Theme.swift");
 
